@@ -1,9 +1,20 @@
 import { createDefaultScenario, SCENARIO_VERSION } from "./model";
 import { clampScenarioStep } from "../../constants/scenarioFlow";
 
-function normalizePercentValue(value, fallback) {
+// Frais de garantie en % du prêt (une garantie réelle va de ~0,5 % à 3 %).
+// - Sous 0,1 : ancien fichier en ratio (0.02 = 2 %), on convertit en %.
+// - Au-dessus de 10 : une ancienne version multipliait par 100 toute valeur
+//   <= 1 (1 % rechargé à 100 %), on annule ce x100.
+const MIN_FRAIS_GARANTIE_PERCENT = 0.1;
+const MAX_FRAIS_GARANTIE_PERCENT = 10;
+
+function normalizeFraisGarantiePercent(value, fallback) {
   const parsed = Math.max(0, pickNumber(value, fallback));
-  return parsed <= 1 ? parsed * 100 : parsed;
+  if (parsed > 0 && parsed < MIN_FRAIS_GARANTIE_PERCENT) {
+    return parsed * 100;
+  }
+
+  return parsed > MAX_FRAIS_GARANTIE_PERCENT ? parsed / 100 : parsed;
 }
 
 function pickBoolean(value, fallback) {
@@ -16,7 +27,7 @@ function pickNumber(value, fallback) {
   }
 
   if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number.parseFloat(value);
+    const parsed = Number.parseFloat(value.replace(",", "."));
     if (Number.isFinite(parsed)) {
       return parsed;
     }
@@ -145,6 +156,36 @@ export function normalizeScenario(rawScenario) {
         0,
         1,
       ),
+      tauxCsgCrdsNonDeductible: pickBoundedNumber(
+        settingsRaw.tauxCsgCrdsNonDeductible,
+        fallback.settings.tauxCsgCrdsNonDeductible,
+        0,
+        1,
+      ),
+      tauxCsgCrdsEpargneSalariale: pickBoundedNumber(
+        settingsRaw.tauxCsgCrdsEpargneSalariale,
+        fallback.settings.tauxCsgCrdsEpargneSalariale,
+        0,
+        1,
+      ),
+      abattementFraisProTaux: pickBoundedNumber(
+        settingsRaw.abattementFraisProTaux,
+        fallback.settings.abattementFraisProTaux,
+        0,
+        1,
+      ),
+      abattementFraisProPlancher: pickBoundedNumber(
+        settingsRaw.abattementFraisProPlancher,
+        fallback.settings.abattementFraisProPlancher,
+        0,
+        100000,
+      ),
+      abattementFraisProPlafond: pickBoundedNumber(
+        settingsRaw.abattementFraisProPlafond,
+        fallback.settings.abattementFraisProPlafond,
+        0,
+        1000000,
+      ),
       taxBrackets: normalizeTaxBrackets(
         settingsRaw.taxBrackets,
         fallback.settings.taxBrackets,
@@ -159,6 +200,10 @@ export function normalizeScenario(rawScenario) {
       tauxImpot: pickStringOrNumberAsString(
         salaryRaw.tauxImpot,
         fallback.salary.tauxImpot,
+      ),
+      partsFiscales: pickStringOrNumberAsString(
+        salaryRaw.partsFiscales,
+        fallback.salary.partsFiscales,
       ),
       primes: pickStringOrNumberAsString(
         salaryRaw.primes,
@@ -240,9 +285,9 @@ export function normalizeScenario(rawScenario) {
           fallback.loan.tauxAssuranceAnnuel,
         ),
       ),
-      tauxFraisGarantie: normalizePercentValue(
+      tauxFraisGarantie: normalizeFraisGarantiePercent(
         loanRaw.tauxFraisGarantie,
-        fallback.loan.tauxFraisGarantie ?? fallback.settings.fraisGarantie,
+        fallback.loan.tauxFraisGarantie,
       ),
       loanToValue: pickBoundedNumber(
         loanRaw.loanToValue,

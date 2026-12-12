@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   FormControl,
   FormControlLabel,
@@ -12,6 +13,7 @@ import { PieChart, pieClasses, BarChart, barClasses } from "@mui/x-charts";
 import { useDrawingArea } from "@mui/x-charts/hooks";
 import { formatAmount } from "../../utils/calculations";
 import { BRAND_COLORS, BRAND_GRADIENTS } from "../../themeTokens";
+import FinancingFlowChart from "./FinancingFlowChart";
 
 const StyledText = styled("text")(({ theme }) => ({
   fill: theme.palette.text.primary,
@@ -60,36 +62,39 @@ function RealEstateLoan({
   const montantMax = Math.max(0, Math.round(metrics.montantMax || 0));
   const montantAssurance = Math.max(0, Math.round(metrics.totalAssurance || 0));
 
+  // Coût total de l'opération, par usage : bien + frais + coût du crédit.
+  // (Le prêt et l'apport financent le bien et les frais : ils n'y figurent
+  // pas, sinon les frais seraient comptés deux fois.)
   const pieData = [
     {
       id: 0,
-      value: montantMax,
-      label: "Montant maximal emprunté : ",
-      color: BRAND_COLORS.primary,
+      value: Math.max(0, Math.round(metrics.capaciteAchatNet || 0)),
+      label: "Prix du bien : ",
+      color: BRAND_COLORS.accent,
     },
     {
       id: 1,
-      value: Math.max(0, Math.round(metrics.totalInterets || 0)),
-      label: "Intérêts : ",
-      color: BRAND_COLORS.secondary,
+      value: Math.max(0, Math.round(metrics.fraisNotaire || 0)),
+      label: "Frais de notaire : ",
+      color: BRAND_COLORS.textSecondary,
     },
     {
       id: 2,
-      value: Math.max(0, Math.round(metrics.totalAssurance || 0)),
-      label: "Assurance : ",
-      color: BRAND_COLORS.warning,
-    },
-    {
-      id: 3,
       value: Math.max(0, Math.round(metrics.fraisGarantie || 0)),
       label: "Frais de garantie : ",
       color: BRAND_COLORS.warningStrong,
     },
     {
+      id: 3,
+      value: Math.max(0, Math.round(metrics.totalInterets || 0)),
+      label: "Intérêts : ",
+      color: BRAND_COLORS.secondary,
+    },
+    {
       id: 4,
-      value: Math.max(0, Math.round(metrics.fraisNotaire || 0)),
-      label: "Frais de notaire : ",
-      color: BRAND_COLORS.emerald,
+      value: Math.max(0, Math.round(metrics.totalAssurance || 0)),
+      label: "Assurance : ",
+      color: BRAND_COLORS.warning,
     },
   ].filter((item) => item.value > 0);
 
@@ -353,11 +358,29 @@ function RealEstateLoan({
             width: { xs: "100%", md: "50%" },
             display: "flex",
             flexDirection: "column",
-            justifyContent: "center",
+            justifyContent: "flex-start",
             gap: 2,
             mt: { xs: 2, md: 0 },
           }}
         >
+          {metrics.financement && (
+            <Box sx={{ px: 2 }}>
+              <FinancingFlowChart
+                financement={metrics.financement}
+                ltvEffectif={metrics.ltvEffectif}
+                ltvCible={metrics.ltvCible}
+              />
+            </Box>
+          )}
+          {metrics.financement && !metrics.financement.apportCouvreLesFrais && (
+            <Alert severity="warning" sx={{ mx: 2 }}>
+              L&apos;apport ne couvre pas les frais :{" "}
+              {formatAmount(metrics.financement.fraisFinancesParPret, 0)} € de
+              frais sont financés par le prêt (prêt « à 110 % »). Les banques
+              l&apos;acceptent rarement : il faut en général au moins{" "}
+              {formatAmount(metrics.financement.fraisTotaux, 0)} € d&apos;apport.
+            </Alert>
+          )}
           <Box
             sx={{
               mt: 1,
@@ -446,6 +469,15 @@ function RealEstateLoan({
                     mx: "auto",
                   }}
                 >
+                  <Typography
+                    sx={{
+                      fontSize: "0.875rem",
+                      fontWeight: 600,
+                      textAlign: "center",
+                    }}
+                  >
+                    Coût total de l&apos;opération
+                  </Typography>
                   <PieChart
                     height={240}
                     margin={{ top: 12, right: 12, bottom: 56, left: 12 }}
@@ -509,6 +541,14 @@ function RealEstateLoan({
                       </Box>
                     ))}
                   </Box>
+                  <Typography
+                    variant="body2"
+                    sx={{ mt: 1, textAlign: "center", color: "text.secondary" }}
+                  >
+                    Financé par : prêt{" "}
+                    {formatAmount(metrics.montantMax, 0)} € · apport{" "}
+                    {formatAmount(metrics.apportValue, 0)} €
+                  </Typography>
                 </Box>
               </Box>
             ) : (
@@ -529,17 +569,6 @@ function RealEstateLoan({
             <Typography sx={{ fontWeight: "bold" }}>
               Capacité d&apos;achat nette :{" "}
               {formatAmount(metrics.capaciteAchatNet, 0)} €
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                color:
-                  metrics.ltvEffectif > metrics.ltvCible
-                    ? "error.main"
-                    : "success.main",
-              }}
-            >
-              LTV effectif : {metrics.ltvEffectif}%
             </Typography>
           </Box>
         </Box>

@@ -82,19 +82,72 @@ export function calculateTaxBreakdown(
   };
 }
 
+// Taux du prélèvement à la source suggéré, en %, à partir du net imposable.
 export function estimateTaxRateFromTaxableIncome(
-  annualTaxableIncome,
+  netImposable,
+  settings = DEFAULT_FACTORY_SETTINGS,
+  partsFiscales = 1,
+) {
+  const { tauxMoyen } = calculateIncomeTax({
+    netImposable,
+    partsFiscales,
+    settings,
+  });
+
+  return Math.max(0, Math.min(60, Number((tauxMoyen * 100).toFixed(1))));
+}
+
+// Assiette de la CSG/CRDS sur salaire : 98,25 % du brut.
+export const ASSIETTE_CSG_SALAIRE = 0.9825;
+
+export function calculateAbattementFraisPro(
+  netImposable,
   settings = DEFAULT_FACTORY_SETTINGS,
 ) {
-  const { income, totalTax } = calculateTaxBreakdown(
-    annualTaxableIncome,
+  const income = Math.max(0, parseAmount(netImposable));
+  const taux = settings.abattementFraisProTaux ?? 0.1;
+  const plancher = settings.abattementFraisProPlancher ?? 0;
+  const plafond = settings.abattementFraisProPlafond ?? Number.POSITIVE_INFINITY;
+
+  // Le plancher ne peut pas dépasser le revenu lui-même.
+  return Math.min(income, Math.min(plafond, Math.max(plancher, income * taux)));
+}
+
+// Impôt sur le revenu d'un foyer : abattement de 10 %, puis barème appliqué
+// à une part (revenu / parts) et multiplié par le nombre de parts.
+// Le plafonnement du quotient familial n'est pas pris en compte.
+export function calculateIncomeTax({
+  netImposable,
+  partsFiscales = 1,
+  settings = DEFAULT_FACTORY_SETTINGS,
+}) {
+  const netImposableValue = Math.max(0, parseAmount(netImposable));
+  const parts = Math.max(1, parseAmount(partsFiscales) || 1);
+  const abattement = calculateAbattementFraisPro(netImposableValue, settings);
+  const revenuImposable = netImposableValue - abattement;
+  const breakdownParPart = calculateTaxBreakdown(
+    revenuImposable / parts,
     settings,
   );
 
-  if (income <= 0) {
-    return 0;
-  }
+  const totalTax = breakdownParPart.totalTax * parts;
 
-  const averageRatePercent = (totalTax / income) * 100;
-  return Math.max(0, Math.min(60, Number(averageRatePercent.toFixed(1))));
+  return {
+    netImposable: netImposableValue,
+    abattement,
+    revenuImposable,
+    parts,
+    breakdown: {
+      income: revenuImposable,
+      brackets: breakdownParPart.brackets.map((bracket) => ({
+        ...bracket,
+        taxableAmount: bracket.taxableAmount * parts,
+        taxAmount: bracket.taxAmount * parts,
+      })),
+      totalTax,
+    },
+    totalTax,
+    // Taux du prélèvement à la source : impôt / net imposable.
+    tauxMoyen: netImposableValue > 0 ? totalTax / netImposableValue : 0,
+  };
 }

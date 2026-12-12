@@ -29,9 +29,11 @@ describe("calculateSalaryMetrics", () => {
     expect(metrics.annuelNet).toBe(45000);
     expect(metrics.avantagesNet).toBe(1000);
     expect(metrics.totalNetAnnuel).toBe(46000);
-    expect(metrics.baseImposableAnnuelle).toBe(45000);
-    expect(metrics.impotAnnuel).toBe(4500);
-    expect(metrics.totalNetApresImpotAnnuel).toBe(41500);
+    // Net imposable = net + CSG/CRDS non déductible (2,9 % de 98,25 % du brut).
+    // Les primes placées sur PEE/PERCO ne sont pas imposables.
+    expect(metrics.baseImposableAnnuelle).toBeCloseTo(46709.55, 2);
+    expect(metrics.impotAnnuel).toBeCloseTo(4670.955, 3);
+    expect(metrics.totalNetApresImpotAnnuel).toBeCloseTo(41329.045, 3);
   });
 });
 

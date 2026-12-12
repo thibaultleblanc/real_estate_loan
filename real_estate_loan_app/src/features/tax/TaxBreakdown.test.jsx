@@ -52,7 +52,7 @@ describe("TaxBreakdown", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /voir le detail/i }));
-    const containerBefore = screen.getByRole("table").parentElement;
+    const containerBefore = screen.getAllByRole("table")[0].parentElement;
     const classBefore = containerBefore?.className;
 
     rerender(
@@ -66,7 +66,7 @@ describe("TaxBreakdown", () => {
       />,
     );
 
-    const containerAfter = screen.getByRole("table").parentElement;
+    const containerAfter = screen.getAllByRole("table")[0].parentElement;
     expect(containerAfter?.className).not.toBe(classBefore);
   });
 });

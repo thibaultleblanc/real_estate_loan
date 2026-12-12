@@ -15,5 +15,14 @@ export const DEFAULT_FACTORY_SETTINGS = {
   fraisGarantie: 0.02,
   fraisNotaireNeuf: 0.02,
   fraisNotaireAncien: 0.08,
+  // Part de la CSG/CRDS sur salaire non déductible de l'impôt (2,4 % + 0,5 %),
+  // appliquée sur 98,25 % du brut.
+  tauxCsgCrdsNonDeductible: 0.029,
+  // CSG/CRDS sur intéressement, participation, abondement, prime de partage.
+  tauxCsgCrdsEpargneSalariale: 0.097,
+  // Abattement forfaitaire pour frais professionnels (revenus 2025).
+  abattementFraisProTaux: 0.1,
+  abattementFraisProPlancher: 509,
+  abattementFraisProPlafond: 14555,
   taxBrackets: FACTORY_TAX_BRACKETS.map((bracket) => ({ ...bracket })),
 };

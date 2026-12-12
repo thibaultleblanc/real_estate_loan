@@ -48,7 +48,43 @@ const SETTINGS_SECTIONS = [
   },
   {
     title: "Impots",
-    fields: [],
+    fields: [
+      {
+        key: "tauxCsgCrdsNonDeductible",
+        label: "CSG/CRDS non déductible (salaire)",
+        min: 0,
+        max: 1,
+        step: 0.001,
+      },
+      {
+        key: "tauxCsgCrdsEpargneSalariale",
+        label: "CSG/CRDS épargne salariale",
+        min: 0,
+        max: 1,
+        step: 0.001,
+      },
+      {
+        key: "abattementFraisProTaux",
+        label: "Abattement frais professionnels",
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+      {
+        key: "abattementFraisProPlancher",
+        label: "Abattement minimum (€)",
+        min: 0,
+        max: 100000,
+        step: 1,
+      },
+      {
+        key: "abattementFraisProPlafond",
+        label: "Abattement maximum (€)",
+        min: 0,
+        max: 1000000,
+        step: 1,
+      },
+    ],
   },
   {
     title: "Emprunt",

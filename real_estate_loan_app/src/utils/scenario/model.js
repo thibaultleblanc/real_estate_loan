@@ -11,6 +11,7 @@ export const DEFAULT_SCENARIO = {
     brutAnnuel: "42000",
     isCadre: true,
     tauxImpot: "0",
+    partsFiscales: "1",
     primes: "",
     primePartageValeur: "",
     interessement: "",
@@ -29,7 +30,8 @@ export const DEFAULT_SCENARIO = {
   },
   loan: {
     duree: 20,
-    tauxAnnuel: 3.5,
+    // Taux moyen sur 20 ans, Observatoire Crédit Logement/CSA, novembre 2026.
+    tauxAnnuel: 3.69,
     tauxAssuranceAnnuel: 0.35,
     tauxFraisGarantie: 2,
     loanToValue: 80,

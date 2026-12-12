@@ -18,6 +18,10 @@ import { BRAND_COLORS } from "../../themeTokens";
 
 function TaxBreakdown({
   taxBreakdown,
+  netImposable = 0,
+  abattement = 0,
+  revenuImposable = 0,
+  partsFiscales = 1,
   annualTax,
   monthlyTax,
   nbMois = 12,
@@ -96,6 +100,34 @@ function TaxBreakdown({
             transition: "opacity 180ms ease, filter 180ms ease",
           }}
         >
+          <Table size="small" sx={{ mb: 1 }}>
+            <TableBody>
+              <TableRow>
+                <TableCell>Net imposable</TableCell>
+                <TableCell align="right">{formatAmount(netImposable)} €</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Abattement frais professionnels (10 %)</TableCell>
+                <TableCell align="right">
+                  − {formatAmount(abattement)} €
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 700 }}>Revenu imposable</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>
+                  {formatAmount(revenuImposable)} €
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Parts fiscales</TableCell>
+                <TableCell align="right">{partsFiscales}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            Tranches appliquées à une part, montants multipliés par le nombre
+            de parts.
+          </Typography>
           <Table size="small">
             <TableHead>
               <TableRow>

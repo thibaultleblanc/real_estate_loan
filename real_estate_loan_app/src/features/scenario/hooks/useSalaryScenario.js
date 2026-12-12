@@ -16,6 +16,7 @@ export function useSalaryScenario({ scenario, setScenario }) {
     const suggestedTaxRate = estimateTaxRateFromTaxableIncome(
       salaryMetrics.baseImposableAnnuelle,
       scenario.settings,
+      salaryMetrics.partsFiscales,
     );
 
     setScenario((prev) => {
@@ -35,7 +36,12 @@ export function useSalaryScenario({ scenario, setScenario }) {
         },
       };
     });
-  }, [salaryMetrics.baseImposableAnnuelle, scenario.settings, setScenario]);
+  }, [
+    salaryMetrics.baseImposableAnnuelle,
+    salaryMetrics.partsFiscales,
+    scenario.settings,
+    setScenario,
+  ]);
 
   function updateSalaryField(field, value) {
     setIsTaxSliderTouched(field === "tauxImpot");

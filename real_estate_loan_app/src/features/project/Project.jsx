@@ -9,8 +9,11 @@ import {
 } from "@mui/material";
 import { BarChart, LineChart } from "@mui/x-charts";
 import {
+  buildAmortizationSeries,
+  calculateLoanSummary,
   calculateProjectMetrics,
   formatAmount,
+  parsePositiveAmount,
 } from "../../utils/calculations";
 import {
   PROJECT_FORMAT,
@@ -18,96 +21,6 @@ import {
   PROJECT_NUMERIC_BOUNDS,
 } from "../../constants/project";
 import { BRAND_COLORS, BRAND_GRADIENTS } from "../../themeTokens";
-
-function parsePercent(value) {
-  const parsed = Number.parseFloat(String(value ?? "").replace(",", "."));
-  return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-}
-
-function parsePositiveNumber(value) {
-  const parsed = Number.parseFloat(String(value ?? "").replace(",", "."));
-  return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-}
-
-function calculateMonthlyPayment(amount, years, annualRate) {
-  const mensualites = Math.max(0, years) * 12;
-  if (mensualites <= 0 || amount <= 0) {
-    return 0;
-  }
-
-  const monthlyRate = annualRate / 100 / 12;
-  if (monthlyRate === 0) {
-    return amount / mensualites;
-  }
-
-  return (amount * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -mensualites));
-}
-
-function calculateLoanSummary(
-  amount,
-  years,
-  annualRate,
-  insuranceRate,
-  income,
-) {
-  const monthlyInsurance = (amount * (insuranceRate / 100)) / 12;
-  const monthlyPayment = calculateMonthlyPayment(amount, years, annualRate);
-  const monthlyTotal = monthlyPayment + monthlyInsurance;
-  const installments = years * 12;
-  const totalInterest = Math.max(0, monthlyPayment * installments - amount);
-  const totalInsurance = monthlyInsurance * installments;
-  const totalLoanCost = totalInterest + totalInsurance;
-  const debtRatio = income > 0 ? (monthlyTotal / income) * 100 : null;
-
-  return {
-    monthlyInsurance,
-    monthlyPayment,
-    monthlyTotal,
-    totalInterest,
-    totalInsurance,
-    totalLoanCost,
-    debtRatio,
-  };
-}
-
-function buildAmortizationSeries(amount, years, annualRate, insuranceRate) {
-  if (amount <= 0 || years <= 0) {
-    return [];
-  }
-
-  const monthlyRate = annualRate / 100 / 12;
-  const monthlyInsurance = (amount * (insuranceRate / 100)) / 12;
-  const monthlyPayment = calculateMonthlyPayment(amount, years, annualRate);
-  const monthCount = years * 12;
-
-  let remainingBalance = amount;
-  const yearlyBuckets = [];
-
-  for (let monthIndex = 0; monthIndex < monthCount; monthIndex += 1) {
-    const interest = monthlyRate === 0 ? 0 : remainingBalance * monthlyRate;
-    const rawPrincipal = monthlyPayment - interest;
-    const principal = Math.min(remainingBalance, Math.max(0, rawPrincipal));
-    remainingBalance = Math.max(0, remainingBalance - principal);
-
-    const yearIndex = Math.floor(monthIndex / 12);
-    if (!yearlyBuckets[yearIndex]) {
-      yearlyBuckets[yearIndex] = {
-        year: yearIndex + 1,
-        principal: 0,
-        interest: 0,
-        insurance: 0,
-        balance: 0,
-      };
-    }
-
-    yearlyBuckets[yearIndex].principal += principal;
-    yearlyBuckets[yearIndex].interest += interest;
-    yearlyBuckets[yearIndex].insurance += monthlyInsurance;
-    yearlyBuckets[yearIndex].balance = remainingBalance;
-  }
-
-  return yearlyBuckets;
-}
 
 function getVariantTileSx(key) {
   if (key === "current") {
@@ -153,22 +66,19 @@ function getMetricLabelSx(isVisible) {
 function Project({ project, settings, salaryMetrics, onFieldChange }) {
   const { hasParking, prixM2, prixM2HorsParking } =
     calculateProjectMetrics(project);
-  const valeurBien = parsePositiveNumber(project?.valeurBien);
-  const revenuNetBancaire = parsePositiveNumber(
+  const valeurBien = parsePositiveAmount(project?.valeurBien);
+  const revenuNetBancaire = parsePositiveAmount(
     project?.revenuNetBancaire ||
       Math.round(salaryMetrics?.stableNetMensuel || 0),
   );
-  const montantEmprunte = parsePositiveNumber(project?.montantEmprunte);
-  const dureePret = Math.max(
-    1,
-    Math.round(Number.parseFloat(String(project?.dureePret ?? 20)) || 20),
-  );
-  const bonTauxAnnuelPret = parsePercent(project?.bonTauxAnnuelPret);
-  const tauxAnnuelPret = parsePercent(project?.tauxAnnuelPret);
-  const mauvaisTauxAnnuelPret = parsePercent(project?.mauvaisTauxAnnuelPret);
-  const bonTauxAssurancePret = parsePercent(project?.bonTauxAssurancePret);
-  const tauxAssurancePret = parsePercent(project?.tauxAssurancePret);
-  const mauvaisTauxAssurancePret = parsePercent(
+  const montantEmprunte = parsePositiveAmount(project?.montantEmprunte);
+  const dureePret = Math.max(1, Math.round(parsePositiveAmount(project?.dureePret)));
+  const bonTauxAnnuelPret = parsePositiveAmount(project?.bonTauxAnnuelPret);
+  const tauxAnnuelPret = parsePositiveAmount(project?.tauxAnnuelPret);
+  const mauvaisTauxAnnuelPret = parsePositiveAmount(project?.mauvaisTauxAnnuelPret);
+  const bonTauxAssurancePret = parsePositiveAmount(project?.bonTauxAssurancePret);
+  const tauxAssurancePret = parsePositiveAmount(project?.tauxAssurancePret);
+  const mauvaisTauxAssurancePret = parsePositiveAmount(
     project?.mauvaisTauxAssurancePret,
   );
 

@@ -3,6 +3,17 @@ export {
   estimateTaxRateFromTaxableIncome,
 } from "./calculations/tax";
 export { getSalaryRate, calculateSalaryMetrics } from "./calculations/salary";
-export { getMontantMax, calculateLoanMetrics } from "./calculations/loan";
+export {
+  getMontantMax,
+  calculateLoanMetrics,
+  calculateMonthlyPayment,
+  calculateLoanSummary,
+  buildAmortizationSeries,
+} from "./calculations/loan";
 export { calculateProjectMetrics } from "./calculations/project";
-export { formatAmount } from "./calculations/shared";
+export { calculateFinancingFlows } from "./calculations/financing";
+export {
+  formatAmount,
+  parseAmount,
+  parsePositiveAmount,
+} from "./calculations/shared";

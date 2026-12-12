@@ -1,5 +1,5 @@
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
-import { calculateTaxBreakdown } from "./tax";
+import { ASSIETTE_CSG_SALAIRE, calculateIncomeTax } from "./tax";
 import { parseAmount } from "./shared";
 
 export function getSalaryRate(isCadre, settings = DEFAULT_FACTORY_SETTINGS) {
@@ -27,28 +27,51 @@ export function calculateSalaryMetrics(
     abondementValue;
 
   const taux = getSalaryRate(salary.isCadre, settings);
-  const netValue = brutValue * taux;
-  const netPrimes = (salary.primesPeePerco ? 1 : taux) * primesValue;
-  const netPrimePartageValeur =
-    (salary.primePartageValeurPeePerco ? 1 : taux) * primePartageValeurValue;
-  const netInteressement =
-    (salary.interessementPeePerco ? 1 : taux) * interessementValue;
-  const netParticipation =
-    (salary.participationPeePerco ? 1 : taux) * participationValue;
-  const netAbondement =
-    (salary.abondementPeePerco ? 1 : taux) * abondementValue;
+  const tauxCsgNonDeductible = settings.tauxCsgCrdsNonDeductible ?? 0;
+  const tauxCsgEpargne = settings.tauxCsgCrdsEpargneSalariale ?? 0;
 
-  const taxablePrimes = salary.primesPeePerco ? 0 : netPrimes;
-  const taxablePrimePartageValeur = salary.primePartageValeurPeePerco
+  // Revenu imposable d'un élément de salaire : net + CSG/CRDS non déductible.
+  function getTaxableSalaryPart(netAmount, brutAmount) {
+    return netAmount + brutAmount * ASSIETTE_CSG_SALAIRE * tauxCsgNonDeductible;
+  }
+
+  const netValue = brutValue * taux;
+
+  // Primes classiques : mêmes cotisations que le salaire.
+  const netPrimes = (salary.primesPeePerco ? 1 : taux) * primesValue;
+  const taxablePrimes = salary.primesPeePerco
     ? 0
-    : netPrimePartageValeur;
-  const taxableInteressement = salary.interessementPeePerco
-    ? 0
-    : netInteressement;
-  const taxableParticipation = salary.participationPeePerco
-    ? 0
-    : netParticipation;
-  const taxableAbondement = salary.abondementPeePerco ? 0 : netAbondement;
+    : getTaxableSalaryPart(netPrimes, primesValue);
+
+  // Épargne salariale : pas de cotisations sociales, seulement la CSG/CRDS,
+  // placée ou non. Placée sur PEE/PERCO, elle n'est pas imposable.
+  function getEpargneSalariale(amount, isPlaced) {
+    const net = amount * (1 - tauxCsgEpargne);
+    const taxable = isPlaced ? 0 : net + amount * tauxCsgNonDeductible;
+    return { net, taxable };
+  }
+
+  const primePartageValeur = getEpargneSalariale(
+    primePartageValeurValue,
+    salary.primePartageValeurPeePerco,
+  );
+  const interessement = getEpargneSalariale(
+    interessementValue,
+    salary.interessementPeePerco,
+  );
+  const participation = getEpargneSalariale(
+    participationValue,
+    salary.participationPeePerco,
+  );
+  const abondement = getEpargneSalariale(
+    abondementValue,
+    salary.abondementPeePerco,
+  );
+
+  const netPrimePartageValeur = primePartageValeur.net;
+  const netInteressement = interessement.net;
+  const netParticipation = participation.net;
+  const netAbondement = abondement.net;
 
   const avantagesNet =
     netPrimes +
@@ -66,15 +89,21 @@ export function calculateSalaryMetrics(
     (salary.participationStable ? netParticipation : 0) +
     (salary.abondementStable ? netAbondement : 0);
   const stableNetAnnuel = netValue + stableAvantagesNet;
+  // Net imposable (avant abattement de 10 %), base du prélèvement à la source.
   const baseImposableAnnuelle =
-    netValue +
+    getTaxableSalaryPart(netValue, brutValue) +
     taxablePrimes +
-    taxablePrimePartageValeur +
-    taxableInteressement +
-    taxableParticipation +
-    taxableAbondement;
+    primePartageValeur.taxable +
+    interessement.taxable +
+    participation.taxable +
+    abondement.taxable;
 
-  const taxBreakdown = calculateTaxBreakdown(baseImposableAnnuelle, settings);
+  const partsFiscales = Math.max(1, parseAmount(salary.partsFiscales) || 1);
+  const incomeTax = calculateIncomeTax({
+    netImposable: baseImposableAnnuelle,
+    partsFiscales,
+    settings,
+  });
   const impotAnnuel = baseImposableAnnuelle * tauxImpotDecimal;
   const totalNetApresImpotAnnuel = totalNetAnnuel - impotAnnuel;
 
@@ -103,7 +132,11 @@ export function calculateSalaryMetrics(
     stableNetMensuel: stableNetAnnuel / settings.nbMois,
     baseImposableAnnuelle,
     baseImposableMensuelle: baseImposableAnnuelle / settings.nbMois,
-    taxBreakdown,
+    partsFiscales,
+    abattementFraisPro: incomeTax.abattement,
+    revenuImposableAnnuel: incomeTax.revenuImposable,
+    impotBaremeAnnuel: incomeTax.totalTax,
+    taxBreakdown: incomeTax.breakdown,
     impotAnnuel,
     impotMensuel: impotAnnuel / settings.nbMois,
     totalNetApresImpotAnnuel,

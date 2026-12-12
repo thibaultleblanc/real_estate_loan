@@ -406,11 +406,26 @@ function Salary({ salary, metrics, isTaxSliderTouched, onFieldChange }) {
           <Typography>
             Taux charges salariales : {metrics.tauxAffichage}
           </Typography>
+          <TextField
+            id="partsFiscales"
+            label="Parts fiscales"
+            type="number"
+            value={salary.partsFiscales ?? "1"}
+            onChange={(e) => onFieldChange("partsFiscales", e.target.value)}
+            size="small"
+            helperText="1 seul, 2 en couple, +0,5 par enfant"
+            slotProps={{ htmlInput: { min: 1, step: 0.5 } }}
+            sx={{ width: 220 }}
+          />
         </Box>
 
         <Box sx={{ width: { xs: "100%", md: "90%" } }}>
           <TaxBreakdown
             taxBreakdown={metrics.taxBreakdown}
+            netImposable={metrics.baseImposableAnnuelle}
+            abattement={metrics.abattementFraisPro}
+            revenuImposable={metrics.revenuImposableAnnuel}
+            partsFiscales={metrics.partsFiscales}
             annualTax={metrics.impotAnnuel}
             monthlyTax={metrics.impotMensuel}
             nbMois={metrics.nbMois}
@@ -454,7 +469,7 @@ function Salary({ salary, metrics, isTaxSliderTouched, onFieldChange }) {
                 </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>Base imposable nette</TableCell>
+                <TableCell>Net imposable</TableCell>
                 <TableCell align="right">
                   {formatAmount(metrics.baseImposableAnnuelle)}
                 </TableCell>

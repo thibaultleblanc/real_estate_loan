@@ -22,6 +22,7 @@ function TaxBreakdown({
   abattement = 0,
   revenuImposable = 0,
   partsFiscales = 1,
+  abattementTaux = null,
   annualTax,
   monthlyTax,
   nbMois = 12,
@@ -107,7 +108,12 @@ function TaxBreakdown({
                 <TableCell align="right">{formatAmount(netImposable)} €</TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>Abattement frais professionnels (10 %)</TableCell>
+                <TableCell>
+                  Abattement frais professionnels
+                  {Number.isFinite(abattementTaux)
+                    ? ` (${formatAmount(abattementTaux * 100, 0)} %)`
+                    : ""}
+                </TableCell>
                 <TableCell align="right">
                   − {formatAmount(abattement)} €
                 </TableCell>

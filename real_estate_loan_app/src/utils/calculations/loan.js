@@ -1,4 +1,5 @@
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
+import { getMarketLoanRates } from "../../constants/marketRates";
 import { calculateFinancingFlows } from "./financing";
 import { parsePositiveAmount } from "./shared";
 
@@ -133,7 +134,14 @@ export function calculateLoanMetrics({
   loan,
   settings = DEFAULT_FACTORY_SETTINGS,
 }) {
-  const tauxAnnuel = parsePositiveAmount(loan.tauxAnnuel);
+  // Taux vide : taux moyen du marché pour la durée du prêt.
+  const isTauxAnnuelInherited =
+    loan.tauxAnnuel === undefined ||
+    loan.tauxAnnuel === null ||
+    String(loan.tauxAnnuel).trim() === "";
+  const tauxAnnuel = isTauxAnnuelInherited
+    ? getMarketLoanRates(loan.duree, settings).moyen
+    : parsePositiveAmount(loan.tauxAnnuel);
   const tauxAssuranceAnnuel = parsePositiveAmount(loan.tauxAssuranceAnnuel);
   // Frais de garantie saisis en % du montant emprunté (ex. 1.5 = 1,5 %).
   // Les réglages d'usine les stockent en ratio (0.02 = 2 %).
@@ -201,6 +209,8 @@ export function calculateLoanMetrics({
 
   return {
     nbMensualites,
+    tauxAnnuel,
+    isTauxAnnuelInherited,
     mensualiteMax,
     montantMax,
     totalRembourse,

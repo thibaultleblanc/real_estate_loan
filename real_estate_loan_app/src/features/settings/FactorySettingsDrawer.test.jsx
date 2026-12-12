@@ -43,4 +43,25 @@ describe("FactorySettingsDrawer", () => {
     fireEvent.click(toggleAll);
     expect(screen.getByText(/tout deplier/i)).toBeInTheDocument();
   });
+
+  it("affiche les réglages d'impôts et leur date de vérification", () => {
+    render(
+      <FactorySettingsDrawer
+        open
+        onClose={vi.fn()}
+        settings={DEFAULT_FACTORY_SETTINGS}
+        onSettingChange={vi.fn()}
+        onReset={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText(/abattement minimum/i)).toHaveValue(509);
+    expect(screen.getAllByText(/vérifié le 07\/12\/2026/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/à vérifier/i).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Bon – 20 ans")).toHaveValue(3.45);
+    expect(screen.getByLabelText("Moyen – 20 ans")).toHaveValue(3.69);
+    expect(screen.getByLabelText("Mauvais – Assurance")).toHaveValue(0.45);
+    expect(screen.getByLabelText("Moyen – 15 ans")).toHaveValue(3.44);
+    expect(screen.getByText(/le taux est\s+interpolé/i)).toBeInTheDocument();
+  });
 });

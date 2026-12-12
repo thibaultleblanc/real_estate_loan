@@ -12,6 +12,9 @@ const LEFT_X = 150;
 const RIGHT_X = WIDTH - 150 - NODE_WIDTH;
 const LABEL_LINE_HEIGHT = 30;
 const ALERT_COLOR = "#DC2626";
+// Au toucher, durée d'affichage des infobulles (ms) : le temps de les lire.
+const TOOLTIP_TOUCH_DURATION_SHORT = 6000;
+const TOOLTIP_TOUCH_DURATION_LONG = 10000;
 
 const SOURCE_NODES = [
   { key: "apport", label: "Apport", color: BRAND_COLORS.emerald },
@@ -96,9 +99,9 @@ function getBienSplit(flows, prixBien) {
 }
 
 function Explanation({ financement }) {
-  const { flows, uses, fraisTotaux, fraisFinancesParPret } = financement;
+  const { flows, uses, fraisTotaux, fraisFinancesParPret, apportCouvreLesFrais } =
+    financement;
   const split = getBienSplit(flows, uses.bien);
-  const apportCouvreLesFrais = fraisFinancesParPret < 1;
   const partFraisApport =
     fraisTotaux > 0
       ? Math.round(((fraisTotaux - fraisFinancesParPret) / fraisTotaux) * 100)
@@ -130,7 +133,7 @@ const LTV_EXPLANATION =
 function LtvTile({ ltvEffectif, ltvCible }) {
   const isAboveTarget = ltvEffectif > ltvCible;
   return (
-    <Tooltip title={LTV_EXPLANATION} enterTouchDelay={0} leaveTouchDelay={6000} arrow>
+    <Tooltip title={LTV_EXPLANATION} enterTouchDelay={0} leaveTouchDelay={TOOLTIP_TOUCH_DURATION_SHORT} arrow>
       <Box
         tabIndex={0}
         sx={{
@@ -167,7 +170,7 @@ function LtvTile({ ltvEffectif, ltvCible }) {
 }
 
 function FinancingFlowChart({ financement, ltvEffectif, ltvCible }) {
-  const { flows, sources, uses, fraisFinancesParPret } = financement;
+  const { flows, sources, uses, apportCouvreLesFrais } = financement;
   const total = Math.max(
     sources.apport + sources.pret,
     uses.notaire + uses.garantie + uses.bien,
@@ -230,7 +233,7 @@ function FinancingFlowChart({ financement, ltvEffectif, ltvCible }) {
         <Tooltip
           title={<Explanation financement={financement} />}
           enterTouchDelay={0}
-          leaveTouchDelay={10000}
+          leaveTouchDelay={TOOLTIP_TOUCH_DURATION_LONG}
           arrow
           placement="bottom-start"
         >
@@ -306,7 +309,7 @@ function FinancingFlowChart({ financement, ltvEffectif, ltvCible }) {
         <LtvTile ltvEffectif={ltvEffectif} ltvCible={ltvCible} />
       )}
       </Box>
-      {fraisFinancesParPret >= 1 && (
+      {!apportCouvreLesFrais && (
         <Typography variant="caption" sx={{ color: ALERT_COLOR, display: "block" }}>
           En rouge : frais payés par le prêt faute d&apos;apport suffisant.
         </Typography>

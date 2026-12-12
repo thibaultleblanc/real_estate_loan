@@ -10,10 +10,16 @@ export {
   calculateLoanSummary,
   buildAmortizationSeries,
 } from "./calculations/loan";
-export { calculateProjectMetrics } from "./calculations/project";
+export {
+  calculateProjectMetrics,
+  calculateProjectFinancing,
+  clampDuree,
+  resolveProjectInputs,
+} from "./calculations/project";
 export { calculateFinancingFlows } from "./calculations/financing";
 export {
   formatAmount,
   parseAmount,
   parsePositiveAmount,
+  ROUNDING_TOLERANCE_EUR,
 } from "./calculations/shared";

@@ -1,12 +1,16 @@
 import { createDefaultScenario, SCENARIO_VERSION } from "./model";
 import { clampScenarioStep } from "../../constants/scenarioFlow";
+import { clampDuree } from "../calculations/project";
+import {
+  MAX_FRAIS_GARANTIE_PERCENT,
+  MIN_FRAIS_GARANTIE_PERCENT,
+} from "../calculations/shared";
+import { SETTINGS_FIELDS } from "../factorySettings";
 
 // Frais de garantie en % du prêt (une garantie réelle va de ~0,5 % à 3 %).
-// - Sous 0,1 : ancien fichier en ratio (0.02 = 2 %), on convertit en %.
-// - Au-dessus de 10 : une ancienne version multipliait par 100 toute valeur
-//   <= 1 (1 % rechargé à 100 %), on annule ce x100.
-const MIN_FRAIS_GARANTIE_PERCENT = 0.1;
-const MAX_FRAIS_GARANTIE_PERCENT = 10;
+// - Sous le minimum : ancien fichier en ratio (0.02 = 2 %), on convertit.
+// - Au-dessus du maximum : une ancienne version multipliait par 100 toute
+//   valeur <= 1 (1 % rechargé à 100 %), on annule ce x100.
 
 function normalizeFraisGarantiePercent(value, fallback) {
   const parsed = Math.max(0, pickNumber(value, fallback));
@@ -91,10 +95,16 @@ export function normalizeScenario(rawScenario) {
     rawScenario.salary && typeof rawScenario.salary === "object"
       ? rawScenario.salary
       : {};
-  const settingsRaw =
+  const settingsRawInput =
     rawScenario.settings && typeof rawScenario.settings === "object"
       ? rawScenario.settings
       : {};
+  // Ancien réglage unique « taux moyen » (20 ans) -> tauxMoyen20.
+  const settingsRaw = {
+    ...settingsRawInput,
+    tauxMoyen20:
+      settingsRawInput.tauxMoyen20 ?? settingsRawInput.tauxMarcheMoyen,
+  };
   const loanRaw =
     rawScenario.loan && typeof rawScenario.loan === "object"
       ? rawScenario.loan
@@ -104,93 +114,29 @@ export function normalizeScenario(rawScenario) {
       ? rawScenario.project
       : {};
 
+  // Chaque réglage numérique est borné selon sa description (factorySettings).
+  const settings = {
+    ...Object.fromEntries(
+      SETTINGS_FIELDS.map((field) => [
+        field.key,
+        pickBoundedNumber(
+          settingsRaw[field.key],
+          fallback.settings[field.key],
+          field.min,
+          field.max,
+        ),
+      ]),
+    ),
+    taxBrackets: normalizeTaxBrackets(
+      settingsRaw.taxBrackets,
+      fallback.settings.taxBrackets,
+    ),
+  };
+
   return {
     version: SCENARIO_VERSION,
     currentStep: clampScenarioStep(rawScenario.currentStep),
-    settings: {
-      heuresMensuelles: pickBoundedNumber(
-        settingsRaw.heuresMensuelles,
-        fallback.settings.heuresMensuelles,
-        1,
-        300,
-      ),
-      nbMois: pickBoundedNumber(
-        settingsRaw.nbMois,
-        fallback.settings.nbMois,
-        1,
-        24,
-      ),
-      tauxCadre: pickBoundedNumber(
-        settingsRaw.tauxCadre,
-        fallback.settings.tauxCadre,
-        0,
-        1,
-      ),
-      tauxNonCadre: pickBoundedNumber(
-        settingsRaw.tauxNonCadre,
-        fallback.settings.tauxNonCadre,
-        0,
-        1,
-      ),
-      tauxEndettement: pickBoundedNumber(
-        settingsRaw.tauxEndettement,
-        fallback.settings.tauxEndettement,
-        0,
-        1,
-      ),
-      fraisGarantie: pickBoundedNumber(
-        settingsRaw.fraisGarantie,
-        fallback.settings.fraisGarantie,
-        0,
-        1,
-      ),
-      fraisNotaireNeuf: pickBoundedNumber(
-        settingsRaw.fraisNotaireNeuf,
-        fallback.settings.fraisNotaireNeuf,
-        0,
-        1,
-      ),
-      fraisNotaireAncien: pickBoundedNumber(
-        settingsRaw.fraisNotaireAncien,
-        fallback.settings.fraisNotaireAncien,
-        0,
-        1,
-      ),
-      tauxCsgCrdsNonDeductible: pickBoundedNumber(
-        settingsRaw.tauxCsgCrdsNonDeductible,
-        fallback.settings.tauxCsgCrdsNonDeductible,
-        0,
-        1,
-      ),
-      tauxCsgCrdsEpargneSalariale: pickBoundedNumber(
-        settingsRaw.tauxCsgCrdsEpargneSalariale,
-        fallback.settings.tauxCsgCrdsEpargneSalariale,
-        0,
-        1,
-      ),
-      abattementFraisProTaux: pickBoundedNumber(
-        settingsRaw.abattementFraisProTaux,
-        fallback.settings.abattementFraisProTaux,
-        0,
-        1,
-      ),
-      abattementFraisProPlancher: pickBoundedNumber(
-        settingsRaw.abattementFraisProPlancher,
-        fallback.settings.abattementFraisProPlancher,
-        0,
-        100000,
-      ),
-      abattementFraisProPlafond: pickBoundedNumber(
-        settingsRaw.abattementFraisProPlafond,
-        fallback.settings.abattementFraisProPlafond,
-        0,
-        1000000,
-      ),
-      taxBrackets: normalizeTaxBrackets(
-        settingsRaw.taxBrackets,
-        fallback.settings.taxBrackets,
-      ),
-    },
+    settings,
     salary: {
       brutAnnuel: pickStringOrNumberAsString(
         salaryRaw.brutAnnuel,
@@ -267,17 +213,15 @@ export function normalizeScenario(rawScenario) {
       ),
     },
     loan: {
-      duree: Math.min(
-        25,
-        Math.max(
-          10,
-          Math.round(pickNumber(loanRaw.duree, fallback.loan.duree)),
-        ),
+      duree: clampDuree(
+        pickNumber(loanRaw.duree, fallback.loan.duree),
+        settings,
       ),
-      tauxAnnuel: Math.max(
-        0,
-        pickNumber(loanRaw.tauxAnnuel, fallback.loan.tauxAnnuel),
-      ),
+      // Vide = taux moyen du marché pour la durée.
+      tauxAnnuel:
+        pickNumber(loanRaw.tauxAnnuel, null) === null
+          ? fallback.loan.tauxAnnuel
+          : Math.max(0, pickNumber(loanRaw.tauxAnnuel, 0)),
       tauxAssuranceAnnuel: Math.max(
         0,
         pickNumber(
@@ -327,14 +271,22 @@ export function normalizeScenario(rawScenario) {
         projectRaw.montantEmprunte,
         fallback.project.montantEmprunte,
       ),
-      dureePret: Math.min(
-        40,
-        Math.max(
-          1,
-          Math.round(
-            pickNumber(projectRaw.dureePret, fallback.project.dureePret),
-          ),
-        ),
+      // Vide = durée reprise de l'étape Capacité.
+      dureePret:
+        pickNumber(projectRaw.dureePret, null) === null
+          ? fallback.project.dureePret
+          : clampDuree(pickNumber(projectRaw.dureePret, null), settings),
+      apport: pickStringOrNumberAsString(
+        projectRaw.apport,
+        fallback.project.apport,
+      ),
+      isNeuf:
+        typeof projectRaw.isNeuf === "boolean"
+          ? projectRaw.isNeuf
+          : fallback.project.isNeuf,
+      tauxFraisGarantie: pickStringOrNumberAsString(
+        projectRaw.tauxFraisGarantie,
+        fallback.project.tauxFraisGarantie,
       ),
       bonTauxAnnuelPret: pickStringOrNumberAsString(
         projectRaw.bonTauxAnnuelPret,

@@ -218,8 +218,8 @@ function RealEstateLoan({
             </Typography>
             <Slider
               value={loan.duree}
-              min={10}
-              max={25}
+              min={settings.dureeMinAnnees}
+              max={settings.dureeMaxAnnees}
               step={1}
               onChange={(_, value) => updateDuree(value)}
               valueLabelDisplay="auto"
@@ -228,10 +228,17 @@ function RealEstateLoan({
             <TextField
               label="Taux annuel (%)"
               type="number"
-              value={loan.tauxAnnuel}
+              value={loan.tauxAnnuel ?? ""}
+              placeholder={String(metrics.tauxAnnuel)}
               onChange={(e) => updateTauxAnnuel(e.target.value)}
               size="small"
+              helperText={
+                metrics.isTauxAnnuelInherited
+                  ? `Taux moyen du marché sur ${loan.duree} ans`
+                  : "Videz pour reprendre le taux moyen du marché"
+              }
               slotProps={{
+                inputLabel: { shrink: true },
                 htmlInput: { min: 0, step: "any", inputMode: "decimal" },
               }}
               sx={{ mb: 2, width: "100%" }}

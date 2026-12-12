@@ -1,3 +1,5 @@
+import { ROUNDING_TOLERANCE_EUR } from "./shared";
+
 // Répartition du financement : qui (apport, prêt) paie quoi (notaire,
 // garantie, bien). Comme le demandent les banques, l'apport paie d'abord
 // les frais (notaire puis garantie), puis le bien. Le prêt paie le reste.
@@ -49,6 +51,6 @@ export function calculateFinancingFlows({
     uses,
     fraisTotaux,
     fraisFinancesParPret,
-    apportCouvreLesFrais: fraisFinancesParPret < 1,
+    apportCouvreLesFrais: fraisFinancesParPret < ROUNDING_TOLERANCE_EUR,
   };
 }

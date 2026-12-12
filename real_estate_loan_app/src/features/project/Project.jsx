@@ -1,4 +1,5 @@
 import {
+  Alert,
   Box,
   FormControlLabel,
   Paper,
@@ -11,16 +12,25 @@ import { BarChart, LineChart } from "@mui/x-charts";
 import {
   buildAmortizationSeries,
   calculateLoanSummary,
+  calculateProjectFinancing,
   calculateProjectMetrics,
   formatAmount,
   parsePositiveAmount,
+  resolveProjectInputs,
+  ROUNDING_TOLERANCE_EUR,
 } from "../../utils/calculations";
+import { DEFAULT_FACTORY_SETTINGS } from "../../utils/factorySettings";
 import {
   PROJECT_FORMAT,
   PROJECT_LABELS,
   PROJECT_NUMERIC_BOUNDS,
 } from "../../constants/project";
+import { MARKET_RATES_DATE } from "../../constants/marketRates";
 import { BRAND_COLORS, BRAND_GRADIENTS } from "../../themeTokens";
+
+const EMPTY_VALUE = "—";
+const SOURCE_CAPACITE = "Capacité";
+const SOURCE_MARCHE = `Marché (${MARKET_RATES_DATE})`;
 
 function getVariantTileSx(key) {
   if (key === "current") {
@@ -63,80 +73,270 @@ function getMetricLabelSx(isVisible) {
   };
 }
 
-function Project({ project, settings, salaryMetrics, onFieldChange }) {
-  const { hasParking, prixM2, prixM2HorsParking } =
-    calculateProjectMetrics(project);
-  const valeurBien = parsePositiveAmount(project?.valeurBien);
-  const revenuNetBancaire = parsePositiveAmount(
-    project?.revenuNetBancaire ||
-      Math.round(salaryMetrics?.stableNetMensuel || 0),
-  );
-  const montantEmprunte = parsePositiveAmount(project?.montantEmprunte);
-  const dureePret = Math.max(1, Math.round(parsePositiveAmount(project?.dureePret)));
-  const bonTauxAnnuelPret = parsePositiveAmount(project?.bonTauxAnnuelPret);
-  const tauxAnnuelPret = parsePositiveAmount(project?.tauxAnnuelPret);
-  const mauvaisTauxAnnuelPret = parsePositiveAmount(project?.mauvaisTauxAnnuelPret);
-  const bonTauxAssurancePret = parsePositiveAmount(project?.bonTauxAssurancePret);
-  const tauxAssurancePret = parsePositiveAmount(project?.tauxAssurancePret);
-  const mauvaisTauxAssurancePret = parsePositiveAmount(
-    project?.mauvaisTauxAssurancePret,
-  );
+function formatEuros(value) {
+  return `${formatAmount(value, 0)} €`;
+}
 
-  const currentSummary = calculateLoanSummary(
-    montantEmprunte,
-    dureePret,
-    tauxAnnuelPret,
-    tauxAssurancePret,
-    revenuNetBancaire,
+function FieldsetSection({ title, children }) {
+  return (
+    <Box
+      component="fieldset"
+      sx={{
+        border: "1px solid #e0e0e0",
+        borderRadius: 2,
+        p: 2,
+        margin: 0,
+      }}
+    >
+      <Box
+        component="legend"
+        sx={{
+          paddingX: 1,
+          marginLeft: "-8px",
+          fontSize: "0.875rem",
+          fontWeight: 600,
+        }}
+      >
+        {title}
+      </Box>
+      {children}
+    </Box>
   );
-  const goodSummary = calculateLoanSummary(
-    montantEmprunte,
-    dureePret,
-    bonTauxAnnuelPret,
-    bonTauxAssurancePret,
-    revenuNetBancaire,
+}
+
+// Champ qui reprend une valeur d'ailleurs tant qu'il est vide : la valeur
+// reprise s'affiche en grisé, et vider le champ la fait revenir.
+function InheritedField({
+  label,
+  field,
+  ownValue,
+  resolved,
+  source,
+  formatInherited = (value) => String(value),
+  step = "any",
+  onFieldChange,
+  sx,
+}) {
+  const inheritedText = formatInherited(resolved.value);
+  return (
+    <TextField
+      label={label}
+      type="number"
+      value={ownValue ?? ""}
+      placeholder={inheritedText}
+      onChange={(event) => onFieldChange(field, event.target.value)}
+      size="small"
+      helperText={
+        resolved.isInherited
+          ? `Repris : ${source}`
+          : `Videz pour reprendre ${source}`
+      }
+      slotProps={{
+        inputLabel: { shrink: true },
+        htmlInput: {
+          min: PROJECT_NUMERIC_BOUNDS.min,
+          step,
+          inputMode: "decimal",
+        },
+      }}
+      sx={sx}
+    />
   );
-  const badSummary = calculateLoanSummary(
-    montantEmprunte,
-    dureePret,
-    mauvaisTauxAnnuelPret,
-    mauvaisTauxAssurancePret,
-    revenuNetBancaire,
+}
+
+function isOrdered(good, current, bad) {
+  return good <= current && current <= bad;
+}
+
+function PlanRow({ label, value, bold = false, sign = "" }) {
+  return (
+    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+      <Typography variant="body2" sx={{ fontWeight: bold ? 700 : 400 }}>
+        {label}
+      </Typography>
+      <Typography variant="body2" sx={{ fontWeight: bold ? 700 : 400 }}>
+        {sign}
+        {formatEuros(value)}
+      </Typography>
+    </Box>
   );
-  const loanToValue =
-    valeurBien > 0 ? (montantEmprunte / valeurBien) * 100 : null;
-  const amortizationSeries = buildAmortizationSeries(
-    montantEmprunte,
-    dureePret,
-    tauxAnnuelPret,
-    tauxAssurancePret,
+}
+
+function FinancingPlan({ financing, valeurBien, capaciteMax }) {
+  if (valeurBien <= 0) {
+    return (
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        Renseigne la valeur du bien pour voir le plan de financement.
+      </Typography>
+    );
+  }
+
+  const isBalanced = Math.abs(financing.ecart) < ROUNDING_TOLERANCE_EUR;
+  const isAboveCapacity =
+    capaciteMax > 0 && financing.montantEmprunte > capaciteMax;
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+        Coût du projet
+      </Typography>
+      <PlanRow label="Prix du bien" value={valeurBien} />
+      <PlanRow
+        label={`Frais de notaire (${formatAmount(financing.tauxNotaire * 100, 1)} %)`}
+        value={financing.fraisNotaire}
+      />
+      <PlanRow
+        label={`Frais de garantie (${formatAmount(financing.tauxGarantie * 100, 2)} %)`}
+        value={financing.fraisGarantie}
+      />
+      <PlanRow label="Total" value={financing.coutProjet} bold />
+
+      <Typography variant="caption" sx={{ color: "text.secondary", mt: 1 }}>
+        Financement
+      </Typography>
+      <PlanRow label="Apport" value={financing.apport} />
+      <PlanRow
+        label={financing.isMontantSaisi ? "Prêt" : "Prêt nécessaire"}
+        value={financing.montantEmprunte}
+      />
+      <PlanRow label="Total" value={financing.financement} bold />
+
+      <Box sx={{ mt: 1, display: "flex", flexDirection: "column", gap: 1 }}>
+        {isBalanced ? (
+          <Alert severity="success" sx={{ py: 0 }}>
+            Plan équilibré
+          </Alert>
+        ) : financing.ecart < 0 ? (
+          <Alert severity="error" sx={{ py: 0 }}>
+            Il manque {formatEuros(-financing.ecart)} pour financer le projet.
+          </Alert>
+        ) : (
+          <Alert severity="info" sx={{ py: 0 }}>
+            Excédent de {formatEuros(financing.ecart)} : le prêt peut baisser.
+          </Alert>
+        )}
+        {isAboveCapacity && (
+          <Alert severity="warning" sx={{ py: 0 }}>
+            Le prêt dépasse votre capacité d&apos;emprunt (
+            {formatEuros(capaciteMax)}).
+          </Alert>
+        )}
+      </Box>
+
+      <Box
+        sx={{
+          mt: 1,
+          display: "flex",
+          justifyContent: "space-between",
+          color: "text.secondary",
+        }}
+      >
+        <Typography variant="caption">
+          {PROJECT_LABELS.loanToValue} :{" "}
+          {financing.loanToValue !== null
+            ? `${formatAmount(financing.loanToValue, 1)} %`
+            : EMPTY_VALUE}
+        </Typography>
+        {capaciteMax > 0 && (
+          <Typography variant="caption">
+            Capacité d&apos;emprunt : {formatEuros(capaciteMax)}
+          </Typography>
+        )}
+      </Box>
+    </Box>
   );
-  const seuilEndettement = Number(settings?.tauxEndettement ?? 0.35);
-  const seuilEndettementPercent =
-    seuilEndettement <= 1 ? seuilEndettement * 100 : seuilEndettement;
+}
+
+function Project({
+  project,
+  loan,
+  loanMetrics,
+  settings,
+  salaryMetrics,
+  onFieldChange,
+}) {
+  const { hasParking, valeurBien, prixM2, prixM2HorsParking } =
+    calculateProjectMetrics(project);
+  const inputs = resolveProjectInputs({
+    project,
+    loan,
+    salaryMetrics,
+    settings,
+  });
+  const dureePret = inputs.dureePret.value;
+
+  const financing = calculateProjectFinancing({
+    valeurBien,
+    apport: inputs.apport.value,
+    isNeuf: inputs.isNeuf.value,
+    tauxFraisGarantiePercent: inputs.tauxFraisGarantie.value,
+    montantEmprunteSaisi:
+      parsePositiveAmount(project?.montantEmprunte) || null,
+    settings,
+  });
+  const montantEmprunte = financing.montantEmprunte;
+  const hasLoan = montantEmprunte > 0;
+  const revenuNetBancaire = inputs.revenuNetBancaire.value;
+
   const variants = [
     {
       key: "good",
       label: PROJECT_LABELS.goodScenario,
-      annualRateValue: project?.bonTauxAnnuelPret ?? "",
-      insuranceRateValue: project?.bonTauxAssurancePret ?? "",
-      summary: goodSummary,
+      rate: inputs.bonTauxAnnuelPret.value,
+      insurance: inputs.bonTauxAssurancePret.value,
     },
     {
       key: "current",
       label: PROJECT_LABELS.currentScenario,
-      annualRateValue: project?.tauxAnnuelPret ?? "",
-      insuranceRateValue: project?.tauxAssurancePret ?? "",
-      summary: currentSummary,
+      rate: inputs.tauxAnnuelPret.value,
+      insurance: inputs.tauxAssurancePret.value,
     },
     {
       key: "bad",
       label: PROJECT_LABELS.badScenario,
-      annualRateValue: project?.mauvaisTauxAnnuelPret ?? "",
-      insuranceRateValue: project?.mauvaisTauxAssurancePret ?? "",
-      summary: badSummary,
+      rate: inputs.mauvaisTauxAnnuelPret.value,
+      insurance: inputs.mauvaisTauxAssurancePret.value,
     },
-  ];
+  ].map((variant) => {
+    const summary = calculateLoanSummary(
+      montantEmprunte,
+      dureePret,
+      variant.rate,
+      variant.insurance,
+      revenuNetBancaire,
+    );
+    return {
+      ...variant,
+      summary: {
+        ...summary,
+        // Coût du crédit : intérêts + assurance + garantie.
+        totalCreditCost: summary.totalLoanCost + financing.fraisGarantie,
+      },
+    };
+  });
+
+  const amortizationSeries = buildAmortizationSeries(
+    montantEmprunte,
+    dureePret,
+    inputs.tauxAnnuelPret.value,
+    inputs.tauxAssurancePret.value,
+  );
+  const seuilEndettement = Number(
+    settings?.tauxEndettement ?? DEFAULT_FACTORY_SETTINGS.tauxEndettement,
+  );
+  const seuilEndettementPercent =
+    seuilEndettement <= 1 ? seuilEndettement * 100 : seuilEndettement;
+
+  const ratesOrdered = isOrdered(
+    inputs.bonTauxAnnuelPret.value,
+    inputs.tauxAnnuelPret.value,
+    inputs.mauvaisTauxAnnuelPret.value,
+  );
+  const insuranceOrdered = isOrdered(
+    inputs.bonTauxAssurancePret.value,
+    inputs.tauxAssurancePret.value,
+    inputs.mauvaisTauxAssurancePret.value,
+  );
 
   function getDebtRatioColor(debtRatio) {
     if (debtRatio === null) {
@@ -150,6 +350,12 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
     const nextValue = Array.isArray(value) ? value[0] : value;
     onFieldChange("dureePret", nextValue);
   }
+
+  function showIfLoan(value) {
+    return hasLoan ? `${formatAmount(value)} €` : EMPTY_VALUE;
+  }
+
+  const rateFieldProps = { onFieldChange, sx: { minWidth: 0 } };
 
   return (
     <Box
@@ -196,27 +402,7 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
             flex: 1,
           }}
         >
-          <Box
-            component="fieldset"
-            sx={{
-              border: "1px solid #e0e0e0",
-              borderRadius: 2,
-              p: 2,
-              margin: 0,
-            }}
-          >
-            <Box
-              component="legend"
-              sx={{
-                paddingX: 1,
-                marginLeft: "-8px",
-                fontSize: "0.875rem",
-                fontWeight: 600,
-              }}
-            >
-              {PROJECT_LABELS.sectionBien}
-            </Box>
-
+          <FieldsetSection title={PROJECT_LABELS.sectionBien}>
             <TextField
               label={PROJECT_LABELS.fieldValeurBien}
               type="number"
@@ -254,7 +440,7 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                 display: "flex",
                 alignItems: "center",
                 gap: 1.5,
-                mb: 0.5,
+                mb: 1,
                 flexDirection: { xs: "column", sm: "row" },
               }}
             >
@@ -290,95 +476,103 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                 sx={{ width: "100%" }}
               />
             </Box>
-          </Box>
 
-          <Box
-            component="fieldset"
-            sx={{
-              border: "1px solid #e0e0e0",
-              borderRadius: 2,
-              p: 2,
-              margin: 0,
-            }}
-          >
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={inputs.isNeuf.value}
+                  onChange={(event) =>
+                    onFieldChange("isNeuf", event.target.checked)
+                  }
+                  color="primary"
+                />
+              }
+              label={`${inputs.isNeuf.value ? "Logement neuf" : "Logement ancien"} (notaire ${formatAmount(financing.tauxNotaire * 100, 1)} %)`}
+              sx={{ m: 0 }}
+            />
+            {inputs.isNeuf.isInherited && (
+              <Typography
+                variant="caption"
+                sx={{ color: "text.secondary", display: "block" }}
+              >
+                Repris : {SOURCE_CAPACITE}
+              </Typography>
+            )}
+          </FieldsetSection>
+
+          <FieldsetSection title="Financement">
             <Box
-              component="legend"
               sx={{
-                paddingX: 1,
-                marginLeft: "-8px",
-                fontSize: "0.875rem",
-                fontWeight: 600,
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+                gap: 1.5,
               }}
             >
-              {PROJECT_LABELS.sectionRevenu}
+              <InheritedField
+                label="Apport (€)"
+                field="apport"
+                ownValue={project?.apport}
+                resolved={inputs.apport}
+                source={SOURCE_CAPACITE}
+                formatInherited={(value) => formatAmount(value, 0)}
+                step={PROJECT_NUMERIC_BOUNDS.stepCurrency}
+                onFieldChange={onFieldChange}
+              />
+              <InheritedField
+                label="Frais de garantie (%)"
+                field="tauxFraisGarantie"
+                ownValue={project?.tauxFraisGarantie}
+                resolved={inputs.tauxFraisGarantie}
+                source={SOURCE_CAPACITE}
+                onFieldChange={onFieldChange}
+              />
+              <InheritedField
+                label={PROJECT_LABELS.fieldMontantEmprunte}
+                field="montantEmprunte"
+                ownValue={project?.montantEmprunte}
+                resolved={{
+                  value: financing.pretNecessaire,
+                  isInherited: !financing.isMontantSaisi,
+                }}
+                source="le prêt nécessaire"
+                formatInherited={(value) => formatAmount(value, 0)}
+                step={PROJECT_NUMERIC_BOUNDS.stepCurrency}
+                onFieldChange={onFieldChange}
+                sx={{ gridColumn: { md: "1 / -1" } }}
+              />
             </Box>
+          </FieldsetSection>
 
-            <TextField
+          <FieldsetSection title={PROJECT_LABELS.sectionRevenu}>
+            <InheritedField
               label={PROJECT_LABELS.fieldRevenuNetBancaire}
-              type="number"
-              value={
-                project?.revenuNetBancaire ||
-                Math.round(salaryMetrics?.stableNetMensuel || 0)
-              }
-              onChange={(event) =>
-                onFieldChange("revenuNetBancaire", event.target.value)
-              }
-              size="small"
-              slotProps={{
-                htmlInput: {
-                  min: PROJECT_NUMERIC_BOUNDS.min,
-                  step: PROJECT_NUMERIC_BOUNDS.stepCurrency,
-                },
-              }}
+              field="revenuNetBancaire"
+              ownValue={project?.revenuNetBancaire}
+              resolved={inputs.revenuNetBancaire}
+              source={SOURCE_CAPACITE}
+              formatInherited={(value) => formatAmount(value, 0)}
+              step={PROJECT_NUMERIC_BOUNDS.stepCurrency}
+              onFieldChange={onFieldChange}
               sx={{ width: "100%" }}
             />
-          </Box>
+          </FieldsetSection>
 
-          <Box
-            component="fieldset"
-            sx={{
-              border: "1px solid #e0e0e0",
-              borderRadius: 2,
-              p: 2,
-              margin: 0,
-            }}
-          >
-            <Box
-              component="legend"
-              sx={{
-                paddingX: 1,
-                marginLeft: "-8px",
-                fontSize: "0.875rem",
-                fontWeight: 600,
-              }}
-            >
-              {PROJECT_LABELS.sectionPret}
-            </Box>
-
-            <TextField
-              label={PROJECT_LABELS.fieldMontantEmprunte}
-              type="number"
-              value={project?.montantEmprunte ?? ""}
-              onChange={(event) =>
-                onFieldChange("montantEmprunte", event.target.value)
-              }
-              size="small"
-              slotProps={{
-                htmlInput: {
-                  min: PROJECT_NUMERIC_BOUNDS.min,
-                  step: PROJECT_NUMERIC_BOUNDS.stepCurrency,
-                },
-              }}
-              sx={{ mb: 2, width: "100%" }}
-            />
-
+          <FieldsetSection title={PROJECT_LABELS.sectionPret}>
             <Typography gutterBottom sx={{ fontSize: "0.875rem" }}>
               {PROJECT_LABELS.fieldDureePret} : {dureePret}
+              {inputs.dureePret.isInherited && (
+                <Box
+                  component="span"
+                  sx={{ color: "text.secondary", fontSize: "0.75rem", ml: 1 }}
+                >
+                  (repris : {SOURCE_CAPACITE})
+                </Box>
+              )}
             </Typography>
             <Slider
               value={dureePret}
-              min={10}
-              max={25}
+              min={settings.dureeMinAnnees}
+              max={settings.dureeMaxAnnees}
               step={1}
               onChange={(_, value) => updateDureePret(value)}
               valueLabelDisplay="auto"
@@ -393,55 +587,33 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                 mb: 2,
               }}
             >
-              <TextField
+              <InheritedField
                 label={PROJECT_LABELS.fieldBonTauxAnnuelPret}
-                type="number"
-                value={project?.bonTauxAnnuelPret ?? ""}
-                onChange={(event) =>
-                  onFieldChange("bonTauxAnnuelPret", event.target.value)
-                }
-                size="small"
-                slotProps={{
-                  htmlInput: {
-                    min: PROJECT_NUMERIC_BOUNDS.min,
-                    step: "any",
-                    inputMode: "decimal",
-                  },
-                }}
+                field="bonTauxAnnuelPret"
+                ownValue={project?.bonTauxAnnuelPret}
+                resolved={inputs.bonTauxAnnuelPret}
+                source={SOURCE_MARCHE}
+                {...rateFieldProps}
               />
-
-              <TextField
+              <InheritedField
                 label={PROJECT_LABELS.fieldTauxAnnuelPret}
-                type="number"
-                value={project?.tauxAnnuelPret ?? ""}
-                onChange={(event) =>
-                  onFieldChange("tauxAnnuelPret", event.target.value)
+                field="tauxAnnuelPret"
+                ownValue={project?.tauxAnnuelPret}
+                resolved={inputs.tauxAnnuelPret}
+                source={
+                  inputs.tauxAnnuelPret.inheritedFrom === "marche"
+                    ? `Taux moyen ${SOURCE_MARCHE.toLowerCase()}`
+                    : SOURCE_CAPACITE
                 }
-                size="small"
-                slotProps={{
-                  htmlInput: {
-                    min: PROJECT_NUMERIC_BOUNDS.min,
-                    step: "any",
-                    inputMode: "decimal",
-                  },
-                }}
+                {...rateFieldProps}
               />
-
-              <TextField
+              <InheritedField
                 label={PROJECT_LABELS.fieldMauvaisTauxAnnuelPret}
-                type="number"
-                value={project?.mauvaisTauxAnnuelPret ?? ""}
-                onChange={(event) =>
-                  onFieldChange("mauvaisTauxAnnuelPret", event.target.value)
-                }
-                size="small"
-                slotProps={{
-                  htmlInput: {
-                    min: PROJECT_NUMERIC_BOUNDS.min,
-                    step: "any",
-                    inputMode: "decimal",
-                  },
-                }}
+                field="mauvaisTauxAnnuelPret"
+                ownValue={project?.mauvaisTauxAnnuelPret}
+                resolved={inputs.mauvaisTauxAnnuelPret}
+                source={SOURCE_MARCHE}
+                {...rateFieldProps}
               />
             </Box>
 
@@ -452,58 +624,39 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                 gap: 1.5,
               }}
             >
-              <TextField
+              <InheritedField
                 label={PROJECT_LABELS.fieldBonTauxAssurancePret}
-                type="number"
-                value={project?.bonTauxAssurancePret ?? ""}
-                onChange={(event) =>
-                  onFieldChange("bonTauxAssurancePret", event.target.value)
-                }
-                size="small"
-                slotProps={{
-                  htmlInput: {
-                    min: PROJECT_NUMERIC_BOUNDS.min,
-                    step: "any",
-                    inputMode: "decimal",
-                  },
-                }}
+                field="bonTauxAssurancePret"
+                ownValue={project?.bonTauxAssurancePret}
+                resolved={inputs.bonTauxAssurancePret}
+                source={SOURCE_MARCHE}
+                {...rateFieldProps}
               />
-
-              <TextField
+              <InheritedField
                 label={PROJECT_LABELS.fieldTauxAssurancePret}
-                type="number"
-                value={project?.tauxAssurancePret ?? ""}
-                onChange={(event) =>
-                  onFieldChange("tauxAssurancePret", event.target.value)
-                }
-                size="small"
-                slotProps={{
-                  htmlInput: {
-                    min: PROJECT_NUMERIC_BOUNDS.min,
-                    step: "any",
-                    inputMode: "decimal",
-                  },
-                }}
+                field="tauxAssurancePret"
+                ownValue={project?.tauxAssurancePret}
+                resolved={inputs.tauxAssurancePret}
+                source={SOURCE_CAPACITE}
+                {...rateFieldProps}
               />
-
-              <TextField
+              <InheritedField
                 label={PROJECT_LABELS.fieldMauvaisTauxAssurancePret}
-                type="number"
-                value={project?.mauvaisTauxAssurancePret ?? ""}
-                onChange={(event) =>
-                  onFieldChange("mauvaisTauxAssurancePret", event.target.value)
-                }
-                size="small"
-                slotProps={{
-                  htmlInput: {
-                    min: PROJECT_NUMERIC_BOUNDS.min,
-                    step: "any",
-                    inputMode: "decimal",
-                  },
-                }}
+                field="mauvaisTauxAssurancePret"
+                ownValue={project?.mauvaisTauxAssurancePret}
+                resolved={inputs.mauvaisTauxAssurancePret}
+                source={SOURCE_MARCHE}
+                {...rateFieldProps}
               />
             </Box>
-          </Box>
+
+            {(!ratesOrdered || !insuranceOrdered) && (
+              <Alert severity="warning" sx={{ mt: 2, py: 0 }}>
+                Les {!ratesOrdered ? "taux" : "taux d'assurance"} ne sont pas
+                dans l&apos;ordre : on attend Bon ≤ Actuel ≤ Mauvais.
+              </Alert>
+            )}
+          </FieldsetSection>
         </Box>
 
         <Box
@@ -515,11 +668,22 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
           }}
         >
           <Paper sx={{ p: 1.5, mt: 0.5 }}>
+            <Typography sx={getTileTitleSx()}>Plan de financement</Typography>
+            <FinancingPlan
+              financing={financing}
+              valeurBien={valeurBien}
+              capaciteMax={loanMetrics?.montantMax ?? 0}
+            />
+          </Paper>
+
+          <Paper sx={{ p: 1.5 }}>
             <Typography sx={getTileTitleSx()}>Prix au m²</Typography>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              {formatAmount(prixM2, PROJECT_FORMAT.currencyDigits)} € / m²
+              {prixM2 > 0
+                ? `${formatAmount(prixM2, PROJECT_FORMAT.currencyDigits)} € / m²`
+                : EMPTY_VALUE}
             </Typography>
-            {hasParking ? (
+            {hasParking && prixM2HorsParking > 0 ? (
               <Typography
                 variant="body2"
                 sx={{ color: "text.secondary", mb: 0.5 }}
@@ -543,10 +707,14 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
             >
               {variants.map((variant) => (
                 <Box key={variant.key} sx={getVariantTileSx(variant.key)}>
+                  <Typography
+                    variant="caption"
+                    sx={{ color: "text.secondary", display: "block" }}
+                  >
+                    {variant.label} · {formatAmount(variant.rate, 2)} %
+                  </Typography>
                   <Typography variant="h6" sx={getVariantValueSx(variant.key)}>
-                    {project?.montantEmprunte
-                      ? `${formatAmount(variant.summary.monthlyTotal)} €`
-                      : "xx€"}
+                    {showIfLoan(variant.summary.monthlyTotal)}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -558,9 +726,7 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                     variant="body2"
                     sx={{ color: "text.secondary", mb: 0.5 }}
                   >
-                    {project?.montantEmprunte
-                      ? `${formatAmount(variant.summary.monthlyPayment)} €`
-                      : "xx€"}
+                    {showIfLoan(variant.summary.monthlyPayment)}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -569,9 +735,7 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                     Assurance
                   </Typography>
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    {project?.montantEmprunte
-                      ? `${formatAmount(variant.summary.monthlyInsurance)} €`
-                      : "xx€"}
+                    {showIfLoan(variant.summary.monthlyInsurance)}
                   </Typography>
                 </Box>
               ))}
@@ -595,9 +759,7 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                     variant="h6"
                     sx={getVariantValueSx(variant.key, { mb: 0.5 })}
                   >
-                    {project?.montantEmprunte
-                      ? `${formatAmount(variant.summary.totalLoanCost)} €`
-                      : "xx€"}
+                    {showIfLoan(variant.summary.totalCreditCost)}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -609,9 +771,7 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                     variant="body2"
                     sx={{ color: "text.secondary", mb: 0.5 }}
                   >
-                    {project?.montantEmprunte
-                      ? `${formatAmount(variant.summary.totalInterest)} €`
-                      : "xx€"}
+                    {showIfLoan(variant.summary.totalInterest)}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -619,10 +779,20 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
                   >
                     Assurance
                   </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{ color: "text.secondary", mb: 0.5 }}
+                  >
+                    {showIfLoan(variant.summary.totalInsurance)}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={getMetricLabelSx(variant.key === "current")}
+                  >
+                    Garantie
+                  </Typography>
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    {project?.montantEmprunte
-                      ? `${formatAmount(variant.summary.totalInsurance)} €`
-                      : "xx€"}
+                    {showIfLoan(financing.fraisGarantie)}
                   </Typography>
                 </Box>
               ))}
@@ -630,7 +800,9 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
           </Paper>
 
           <Paper sx={{ p: 1.5 }}>
-            <Typography sx={getTileTitleSx()}>Ratios</Typography>
+            <Typography sx={getTileTitleSx()}>
+              {PROJECT_LABELS.debtRatio}
+            </Typography>
             <Box
               sx={{
                 display: "grid",
@@ -641,38 +813,24 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
               {variants.map((variant) => (
                 <Box key={variant.key} sx={getVariantTileSx(variant.key)}>
                   <Typography
-                    variant="caption"
-                    sx={getMetricLabelSx(variant.key === "current")}
-                  >
-                    {PROJECT_LABELS.debtRatio}
-                  </Typography>
-                  <Typography
                     variant="h6"
                     sx={{
                       ...getVariantValueSx(variant.key),
-                      color: getDebtRatioColor(variant.summary.debtRatio),
-                      mb: 0.75,
+                      color: getDebtRatioColor(
+                        hasLoan ? variant.summary.debtRatio : null,
+                      ),
                     }}
                   >
-                    {variant.summary.debtRatio !== null
+                    {hasLoan && variant.summary.debtRatio !== null
                       ? `${formatAmount(variant.summary.debtRatio, PROJECT_FORMAT.currencyDigits)} %`
-                      : "-"}
-                  </Typography>
-
-                  <Typography
-                    variant="caption"
-                    sx={getMetricLabelSx(variant.key === "current")}
-                  >
-                    {PROJECT_LABELS.loanToValue}
-                  </Typography>
-                  <Typography variant="h6" sx={getVariantValueSx(variant.key)}>
-                    {loanToValue !== null
-                      ? `${formatAmount(loanToValue, PROJECT_FORMAT.currencyDigits)} %`
-                      : "-"}
+                      : EMPTY_VALUE}
                   </Typography>
                 </Box>
               ))}
             </Box>
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              Seuil : {formatAmount(seuilEndettementPercent, 0)} %
+            </Typography>
           </Paper>
         </Box>
       </Box>
@@ -770,8 +928,8 @@ function Project({ project, settings, salaryMetrics, onFieldChange }) {
           </Box>
         ) : (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Renseigne un montant emprunté, une durée et un taux courant pour
-            afficher l&apos;amortissement.
+            Renseigne la valeur du bien (ou un montant emprunté) pour afficher
+            l&apos;amortissement.
           </Typography>
         )}
       </Paper>

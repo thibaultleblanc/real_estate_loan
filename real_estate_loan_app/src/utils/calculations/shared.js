@@ -1,3 +1,15 @@
+// Constantes techniques (pas des paramètres métier : ceux-là sont dans les
+// réglages d'usine, voir constants/referenceData.js).
+
+// En dessous de cet écart (€), deux montants sont considérés égaux :
+// simple reste d'arrondi.
+export const ROUNDING_TOLERANCE_EUR = 1;
+
+// Frais de garantie plausibles, en % du prêt. Au-delà, la saisie est
+// considérée comme une erreur (voir le normaliseur).
+export const MIN_FRAIS_GARANTIE_PERCENT = 0.1;
+export const MAX_FRAIS_GARANTIE_PERCENT = 10;
+
 // Lit un nombre saisi à la française : "1 500,50" -> 1500.5.
 // Les espaces (y compris insécables) servent de séparateurs de milliers.
 export function parseAmount(value) {

@@ -1,5 +1,5 @@
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
-import { ASSIETTE_CSG_SALAIRE, calculateIncomeTax } from "./tax";
+import { calculateIncomeTax, normalizePartsFiscales } from "./tax";
 import { parseAmount } from "./shared";
 
 export function getSalaryRate(isCadre, settings = DEFAULT_FACTORY_SETTINGS) {
@@ -29,10 +29,11 @@ export function calculateSalaryMetrics(
   const taux = getSalaryRate(salary.isCadre, settings);
   const tauxCsgNonDeductible = settings.tauxCsgCrdsNonDeductible ?? 0;
   const tauxCsgEpargne = settings.tauxCsgCrdsEpargneSalariale ?? 0;
+  const assietteCsgSalaire = settings.assietteCsgSalaire ?? 0;
 
   // Revenu imposable d'un élément de salaire : net + CSG/CRDS non déductible.
   function getTaxableSalaryPart(netAmount, brutAmount) {
-    return netAmount + brutAmount * ASSIETTE_CSG_SALAIRE * tauxCsgNonDeductible;
+    return netAmount + brutAmount * assietteCsgSalaire * tauxCsgNonDeductible;
   }
 
   const netValue = brutValue * taux;
@@ -98,7 +99,7 @@ export function calculateSalaryMetrics(
     participation.taxable +
     abondement.taxable;
 
-  const partsFiscales = Math.max(1, parseAmount(salary.partsFiscales) || 1);
+  const partsFiscales = normalizePartsFiscales(salary.partsFiscales);
   const incomeTax = calculateIncomeTax({
     netImposable: baseImposableAnnuelle,
     partsFiscales,

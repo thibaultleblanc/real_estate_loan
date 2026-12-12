@@ -42,6 +42,8 @@ function StepContent({
     return (
       <Project
         project={scenario.project}
+        loan={scenario.loan}
+        loanMetrics={loanMetrics}
         settings={scenario.settings}
         salaryMetrics={salaryMetrics}
         onFieldChange={onProjectFieldChange}

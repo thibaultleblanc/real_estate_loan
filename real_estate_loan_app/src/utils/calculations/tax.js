@@ -86,7 +86,7 @@ export function calculateTaxBreakdown(
 export function estimateTaxRateFromTaxableIncome(
   netImposable,
   settings = DEFAULT_FACTORY_SETTINGS,
-  partsFiscales = 1,
+  partsFiscales = PARTS_FISCALES_MIN,
 ) {
   const { tauxMoyen } = calculateIncomeTax({
     netImposable,
@@ -97,17 +97,28 @@ export function estimateTaxRateFromTaxableIncome(
   return Math.max(0, Math.min(60, Number((tauxMoyen * 100).toFixed(1))));
 }
 
-// Assiette de la CSG/CRDS sur salaire : 98,25 % du brut.
-export const ASSIETTE_CSG_SALAIRE = 0.9825;
+// Quotient familial : au moins 1 part, par demi-parts.
+export const PARTS_FISCALES_MIN = 1;
+export const PARTS_FISCALES_STEP = 0.5;
+
+export function normalizePartsFiscales(value) {
+  return Math.max(PARTS_FISCALES_MIN, parseAmount(value) || PARTS_FISCALES_MIN);
+}
 
 export function calculateAbattementFraisPro(
   netImposable,
   settings = DEFAULT_FACTORY_SETTINGS,
 ) {
   const income = Math.max(0, parseAmount(netImposable));
-  const taux = settings.abattementFraisProTaux ?? 0.1;
-  const plancher = settings.abattementFraisProPlancher ?? 0;
-  const plafond = settings.abattementFraisProPlafond ?? Number.POSITIVE_INFINITY;
+  const taux =
+    settings.abattementFraisProTaux ??
+    DEFAULT_FACTORY_SETTINGS.abattementFraisProTaux;
+  const plancher =
+    settings.abattementFraisProPlancher ??
+    DEFAULT_FACTORY_SETTINGS.abattementFraisProPlancher;
+  const plafond =
+    settings.abattementFraisProPlafond ??
+    DEFAULT_FACTORY_SETTINGS.abattementFraisProPlafond;
 
   // Le plancher ne peut pas dépasser le revenu lui-même.
   return Math.min(income, Math.min(plafond, Math.max(plancher, income * taux)));
@@ -118,11 +129,11 @@ export function calculateAbattementFraisPro(
 // Le plafonnement du quotient familial n'est pas pris en compte.
 export function calculateIncomeTax({
   netImposable,
-  partsFiscales = 1,
+  partsFiscales = PARTS_FISCALES_MIN,
   settings = DEFAULT_FACTORY_SETTINGS,
 }) {
   const netImposableValue = Math.max(0, parseAmount(netImposable));
-  const parts = Math.max(1, parseAmount(partsFiscales) || 1);
+  const parts = normalizePartsFiscales(partsFiscales);
   const abattement = calculateAbattementFraisPro(netImposableValue, settings);
   const revenuImposable = netImposableValue - abattement;
   const breakdownParPart = calculateTaxBreakdown(

@@ -15,9 +15,19 @@ import {
 } from "@mui/material";
 import { formatAmount } from "../../utils/calculations";
 import TaxBreakdown from "../tax/TaxBreakdown";
+import {
+  PARTS_FISCALES_MIN,
+  PARTS_FISCALES_STEP,
+} from "../../utils/calculations/tax";
 import { BRAND_GRADIENTS } from "../../themeTokens";
 
-function Salary({ salary, metrics, isTaxSliderTouched, onFieldChange }) {
+function Salary({
+  salary,
+  settings,
+  metrics,
+  isTaxSliderTouched,
+  onFieldChange,
+}) {
   return (
     <Box
       sx={{
@@ -414,8 +424,9 @@ function Salary({ salary, metrics, isTaxSliderTouched, onFieldChange }) {
             onChange={(e) => onFieldChange("partsFiscales", e.target.value)}
             size="small"
             helperText="1 seul, 2 en couple, +0,5 par enfant"
-            slotProps={{ htmlInput: { min: 1, step: 0.5 } }}
-            sx={{ width: 220 }}
+            slotProps={{
+              htmlInput: { min: PARTS_FISCALES_MIN, step: PARTS_FISCALES_STEP },
+            }}
           />
         </Box>
 
@@ -426,6 +437,7 @@ function Salary({ salary, metrics, isTaxSliderTouched, onFieldChange }) {
             abattement={metrics.abattementFraisPro}
             revenuImposable={metrics.revenuImposableAnnuel}
             partsFiscales={metrics.partsFiscales}
+            abattementTaux={settings?.abattementFraisProTaux}
             annualTax={metrics.impotAnnuel}
             monthlyTax={metrics.impotMensuel}
             nbMois={metrics.nbMois}

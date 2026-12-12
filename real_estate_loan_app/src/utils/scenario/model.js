@@ -30,10 +30,12 @@ export const DEFAULT_SCENARIO = {
   },
   loan: {
     duree: 20,
-    // Taux moyen sur 20 ans, Observatoire Crédit Logement/CSA, novembre 2026.
-    tauxAnnuel: 3.69,
-    tauxAssuranceAnnuel: 0.35,
-    tauxFraisGarantie: 2,
+    // Vide : taux moyen du marché pour la durée choisie (réglages d'usine).
+    tauxAnnuel: "",
+    // Valeurs initiales tirées des réglages d'usine (données de référence).
+    tauxAssuranceAnnuel: DEFAULT_FACTORY_SETTINGS.assuranceMoyenne,
+    tauxFraisGarantie:
+      Math.round(DEFAULT_FACTORY_SETTINGS.fraisGarantie * 100 * 100) / 100,
     loanToValue: 80,
     apport: "0",
     isNeuf: false,
@@ -44,9 +46,13 @@ export const DEFAULT_SCENARIO = {
     surface: "",
     hasParking: false,
     valeurParking: "",
+    // Champs vides : valeur reprise de l'étape Capacité (ou du marché).
     revenuNetBancaire: "",
+    apport: "",
+    isNeuf: null,
+    tauxFraisGarantie: "",
     montantEmprunte: "",
-    dureePret: 20,
+    dureePret: "",
     bonTauxAnnuelPret: "",
     tauxAnnuelPret: "",
     mauvaisTauxAnnuelPret: "",

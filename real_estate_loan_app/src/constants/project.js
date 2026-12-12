@@ -37,3 +37,10 @@ export const PROJECT_NUMERIC_BOUNDS = {
 export const PROJECT_FORMAT = {
   currencyDigits: 2,
 };
+
+// Pas utilisés dans la tuile « Négociation » (choix d'affichage, pas des
+// valeurs de marché).
+export const NEGOTIATION_STEPS = {
+  tauxPoints: 0.1,
+  rabaisPrix: 5000,
+};

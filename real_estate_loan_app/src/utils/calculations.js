@@ -10,9 +10,11 @@ export {
   calculateMonthlyPayment,
   calculateLoanSummary,
   buildAmortizationSeries,
+  buildRemainingBalanceSeries,
 } from "./calculations/loan";
 export {
   calculateProjectMetrics,
+  calculateNegotiationGains,
   calculateProjectFinancing,
   resolveProjectInputs,
 } from "./calculations/project";

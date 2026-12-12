@@ -11,6 +11,8 @@ import {
 import { BarChart, LineChart } from "@mui/x-charts";
 import {
   buildAmortizationSeries,
+  buildRemainingBalanceSeries,
+  calculateNegotiationGains,
   calculateLoanSummary,
   calculateProjectFinancing,
   calculateProjectMetrics,
@@ -248,6 +250,107 @@ function FinancingPlan({ financing, valeurBien, capaciteMax }) {
   );
 }
 
+// Écart en euros, signé : « − » = on paie moins (vert), « + » = plus (rouge).
+function formatSignedEuros(value) {
+  const rounded = Math.round(value);
+  if (rounded === 0) {
+    return "0 €";
+  }
+  return `${rounded < 0 ? "−" : "+"} ${formatAmount(Math.abs(rounded), 0)} €`;
+}
+
+function getGainColor(value) {
+  const rounded = Math.round(value);
+  if (rounded === 0) {
+    return "text.secondary";
+  }
+  return rounded < 0 ? "success.main" : "error.main";
+}
+
+function NegotiationLine({ label, detail, effect, extra }) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "minmax(0, 1fr) auto" },
+        columnGap: 2,
+        alignItems: "baseline",
+        py: 0.75,
+        borderTop: "1px solid",
+        borderColor: "divider",
+        "&:first-of-type": { borderTop: "none", pt: 0 },
+      }}
+    >
+      <Box>
+        <Typography variant="body2">{label}</Typography>
+        {detail && (
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {detail}
+          </Typography>
+        )}
+      </Box>
+      <Box sx={{ textAlign: { sm: "right" } }}>
+        <Typography
+          variant="body2"
+          sx={{ fontWeight: 700, color: getGainColor(effect.total) }}
+        >
+          {formatSignedEuros(effect.total)} au total
+        </Typography>
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          {formatSignedEuros(effect.monthly)} / mois
+          {extra ? ` · ${extra}` : ""}
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
+function NegotiationTile({ negotiation, dureePret, goodVariant, badVariant }) {
+  if (!negotiation) {
+    return (
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {EMPTY_VALUE}
+      </Typography>
+    );
+  }
+
+  const conditions = (variant) =>
+    `Taux ${formatAmount(variant.rate, 2)} % · assurance ${formatAmount(variant.insurance, 2)} %`;
+  const { price } = negotiation;
+
+  return (
+    <Box>
+      <Typography
+        variant="caption"
+        sx={{ color: "text.secondary", display: "block", mb: 1 }}
+      >
+        Par rapport à vos conditions actuelles, sur {dureePret} ans.
+      </Typography>
+      <NegotiationLine
+        label="Obtenir les bonnes conditions"
+        detail={conditions(goodVariant)}
+        effect={negotiation.good}
+      />
+      <NegotiationLine
+        label="Subir les mauvaises conditions"
+        detail={conditions(badVariant)}
+        effect={negotiation.bad}
+      />
+      <NegotiationLine
+        label={`Chaque ${formatAmount(negotiation.lowerRate.step, 1)} point de taux en moins`}
+        effect={negotiation.lowerRate}
+      />
+      {price && (
+        <NegotiationLine
+          label={`Chaque ${formatAmount(price.rabais, 0)} € de rabais sur le prix`}
+          detail={`Prêt réduit de ${formatAmount(price.pretEnMoins, 0)} € (dont ${formatAmount(price.notaireEnMoins, 0)} € de notaire)`}
+          effect={price}
+        />
+      )}
+    </Box>
+  );
+}
+
 function Project({
   project,
   loan,
@@ -266,7 +369,7 @@ function Project({
   });
   const dureePret = inputs.dureePret.value;
 
-  const financing = calculateProjectFinancing({
+  const financingInput = {
     valeurBien,
     apport: inputs.apport.value,
     isNeuf: inputs.isNeuf.value,
@@ -274,7 +377,8 @@ function Project({
     montantEmprunteSaisi:
       parsePositiveAmount(project?.montantEmprunte) || null,
     settings,
-  });
+  };
+  const financing = calculateProjectFinancing(financingInput);
   const montantEmprunte = financing.montantEmprunte;
   const hasLoan = montantEmprunte > 0;
   const revenuNetBancaire = inputs.revenuNetBancaire.value;
@@ -316,11 +420,25 @@ function Project({
     };
   });
 
+  const [goodVariant, currentVariant, badVariant] = variants;
+  const negotiation = calculateNegotiationGains({
+    financingInput,
+    montantEmprunte,
+    dureePret,
+    current: currentVariant,
+    good: goodVariant,
+    bad: badVariant,
+  });
+
   const amortizationSeries = buildAmortizationSeries(
     montantEmprunte,
     dureePret,
     inputs.tauxAnnuelPret.value,
     inputs.tauxAssurancePret.value,
+  );
+  const remainingBalanceSeries = buildRemainingBalanceSeries(
+    montantEmprunte,
+    amortizationSeries,
   );
   const seuilEndettement = Number(
     settings?.tauxEndettement ?? DEFAULT_FACTORY_SETTINGS.tauxEndettement,
@@ -678,6 +796,18 @@ function Project({
           </Paper>
 
           <Paper sx={{ p: 1.5 }}>
+            <Typography sx={getTileTitleSx()}>
+              Ce que la négociation change
+            </Typography>
+            <NegotiationTile
+              negotiation={negotiation}
+              dureePret={dureePret}
+              goodVariant={goodVariant}
+              badVariant={badVariant}
+            />
+          </Paper>
+
+          <Paper sx={{ p: 1.5 }}>
             <Typography sx={getTileTitleSx()}>Prix au m²</Typography>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               {prixM2 > 0
@@ -896,12 +1026,12 @@ function Project({
               <Typography sx={getTileTitleSx()}>Capital restant dû</Typography>
               <LineChart
                 height={280}
-                dataset={amortizationSeries}
+                dataset={remainingBalanceSeries}
                 xAxis={[
                   {
                     scaleType: "point",
                     dataKey: "year",
-                    label: "Année",
+                    label: "Fin d'année (0 = jour du prêt)",
                   },
                 ]}
                 yAxis={[

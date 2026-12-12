@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildRemainingBalanceSeries,
   buildAmortizationSeries,
   calculateLoanMetrics,
   calculateLoanSummary,
@@ -104,6 +105,16 @@ describe("prêt de l'étape Projet", () => {
     expect(series).toHaveLength(20);
     expect(totalPrincipal).toBeCloseTo(200000, 4);
     expect(series.at(-1).balance).toBeCloseTo(0, 4);
+  });
+
+  it("fait partir la courbe du capital restant dû du montant emprunté", () => {
+    const series = buildAmortizationSeries(200000, 20, 3.5, 0.3);
+    const balances = buildRemainingBalanceSeries(200000, series);
+
+    expect(balances).toHaveLength(21);
+    expect(balances[0]).toEqual({ year: 0, balance: 200000 });
+    expect(balances[1].balance).toBeCloseTo(series[0].balance, 6);
+    expect(balances.at(-1).balance).toBeCloseTo(0, 4);
   });
 
   it("calcule mensualité, coût et taux d'endettement", () => {

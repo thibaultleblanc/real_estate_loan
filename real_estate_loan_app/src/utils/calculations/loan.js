@@ -140,6 +140,19 @@ export function buildAmortizationSeries(
   return yearlyBuckets;
 }
 
+// Capital restant dû pour la courbe : un point de départ (année 0 = montant
+// emprunté) puis le solde en fin de chaque année.
+export function buildRemainingBalanceSeries(amount, amortizationSeries) {
+  if (amount <= 0 || amortizationSeries.length === 0) {
+    return [];
+  }
+
+  return [
+    { year: 0, balance: amount },
+    ...amortizationSeries.map(({ year, balance }) => ({ year, balance })),
+  ];
+}
+
 export function calculateLoanMetrics({
   netMensuel,
   loan,

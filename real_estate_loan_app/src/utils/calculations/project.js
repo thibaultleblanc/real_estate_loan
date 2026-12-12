@@ -2,9 +2,10 @@ import {
   getMarketInsuranceRates,
   getMarketLoanRates,
 } from "../../constants/marketRates";
+import { NEGOTIATION_STEPS } from "../../constants/project";
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
 import { DEFAULT_SCENARIO } from "../scenario/model";
-import { clampDuree } from "./loan";
+import { calculateLoanSummary, clampDuree } from "./loan";
 import {
   MAX_FRAIS_GARANTIE_PERCENT,
   parseAmount,
@@ -168,5 +169,72 @@ export function calculateProjectFinancing({
     financement,
     ecart,
     loanToValue,
+  };
+}
+
+// Ce que la négociation change, par rapport aux conditions actuelles.
+// Valeurs négatives = on paie moins. « total » = intérêts + assurance
+// (+ remboursement du capital en moins pour le rabais sur le prix).
+export function calculateNegotiationGains({
+  financingInput,
+  montantEmprunte,
+  dureePret,
+  current,
+  good,
+  bad,
+  steps = NEGOTIATION_STEPS,
+}) {
+  if (!(montantEmprunte > 0) || !(dureePret > 0)) {
+    return null;
+  }
+
+  const summarize = (amount, { rate, insurance }) =>
+    calculateLoanSummary(amount, dureePret, rate, insurance, 0);
+  const base = summarize(montantEmprunte, current);
+  const compareTo = (summary) => ({
+    monthly: summary.monthlyTotal - base.monthlyTotal,
+    total: summary.totalLoanCost - base.totalLoanCost,
+  });
+
+  const lowerRate = {
+    rate: Math.max(0, current.rate - steps.tauxPoints),
+    insurance: current.insurance,
+  };
+
+  // Rabais sur le prix : l'apport ne bouge pas, donc le prêt baisse du
+  // prix en moins, des frais de notaire et de garantie en moins.
+  const valeurBien = financingInput.valeurBien;
+  const rabais = Math.min(steps.rabaisPrix, valeurBien);
+  let price = null;
+  if (rabais > 0) {
+    const before = calculateProjectFinancing({
+      ...financingInput,
+      montantEmprunteSaisi: null,
+    });
+    const after = calculateProjectFinancing({
+      ...financingInput,
+      valeurBien: valeurBien - rabais,
+      montantEmprunteSaisi: null,
+    });
+    const pretEnMoins = before.pretNecessaire - after.pretNecessaire;
+    const reduced = summarize(
+      Math.max(0, montantEmprunte - pretEnMoins),
+      current,
+    );
+    const effect = compareTo(reduced);
+    price = {
+      rabais,
+      pretEnMoins,
+      notaireEnMoins: before.fraisNotaire - after.fraisNotaire,
+      monthly: effect.monthly,
+      total: effect.total - pretEnMoins,
+    };
+  }
+
+  return {
+    good: compareTo(summarize(montantEmprunte, good)),
+    bad: compareTo(summarize(montantEmprunte, bad)),
+    lowerRate: { step: steps.tauxPoints, ...compareTo(summarize(montantEmprunte, lowerRate)) },
+    price,
   };
 }

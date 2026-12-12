@@ -11,7 +11,11 @@ import {
 import { styled } from "@mui/material/styles";
 import { PieChart, pieClasses, BarChart, barClasses } from "@mui/x-charts";
 import { useDrawingArea } from "@mui/x-charts/hooks";
-import { formatAmount, formatPercent } from "../../utils/calculations";
+import {
+  formatAmount,
+  formatNumber,
+  formatPercent,
+} from "../../utils/calculations";
 import { BRAND_COLORS, BRAND_GRADIENTS } from "../../themeTokens";
 import FinancingFlowChart from "./FinancingFlowChart";
 
@@ -176,8 +180,9 @@ function RealEstateLoan({
               label="Revenu net bancaire mensuel (€)"
               type="number"
               value={loan.revenuNetBancaire ?? ""}
-              placeholder={String(
+              placeholder={formatNumber(
                 Math.round(salaryMetrics?.stableNetMensuel || 0),
+                0,
               )}
               onChange={(e) =>
                 onFieldChange("revenuNetBancaire", e.target.value)
@@ -195,7 +200,7 @@ function RealEstateLoan({
               sx={{ mb: 2, width: "100%" }}
             />
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              Mensualité maximale ({Math.round(metrics.tauxEndettement * 100)}%
+              Mensualité maximale ({Math.round(metrics.tauxEndettement * 100)} %
               du net bancaire) : {formatAmount(metrics.mensualiteMax)} €
             </Typography>
           </Box>
@@ -237,7 +242,7 @@ function RealEstateLoan({
               label="Taux annuel (%)"
               type="number"
               value={loan.tauxAnnuel ?? ""}
-              placeholder={String(metrics.tauxAnnuel)}
+              placeholder={formatNumber(metrics.tauxAnnuel)}
               onChange={(e) => updateTauxAnnuel(e.target.value)}
               size="small"
               helperText={
@@ -338,7 +343,7 @@ function RealEstateLoan({
               Apport
             </Box>
             <Typography gutterBottom sx={{ fontSize: "0.875rem" }}>
-              LTV cible : {loan.loanToValue ?? 100}%
+              LTV cible : {loan.loanToValue ?? 100} %
             </Typography>
             <Slider
               value={loan.loanToValue ?? 100}
@@ -347,7 +352,7 @@ function RealEstateLoan({
               step={5}
               onChange={(_, value) => onFieldChange("loanToValue", value)}
               valueLabelDisplay="auto"
-              valueLabelFormat={(v) => `${v}%`}
+              valueLabelFormat={(v) => `${v} %`}
               sx={{ mb: 2 }}
             />
             <Typography
@@ -393,7 +398,8 @@ function RealEstateLoan({
               {formatAmount(metrics.financement.fraisFinancesParPret, 0)} € de
               frais sont financés par le prêt (prêt « à 110 % »). Les banques
               l&apos;acceptent rarement : il faut en général au moins{" "}
-              {formatAmount(metrics.financement.fraisTotaux, 0)} € d&apos;apport.
+              {formatAmount(metrics.financement.fraisTotaux, 0)} €
+              d&apos;apport.
             </Alert>
           )}
           <Box
@@ -419,6 +425,12 @@ function RealEstateLoan({
                 <Box sx={{ width: { xs: "100%", lg: 140 }, mx: "auto" }}>
                   <BarChart
                     xAxis={[{ scaleType: "band", data: ["Emprunt"] }]}
+                    yAxis={[
+                      {
+                        valueFormatter: (value) =>
+                          `${formatNumber(value / 1000, 0)} k€`,
+                      },
+                    ]}
                     series={[
                       {
                         data: [montantMax],
@@ -429,7 +441,7 @@ function RealEstateLoan({
                           `${formatAmount(value, 0)} €`,
                         barLabel: (item) =>
                           totalBar > 0
-                            ? `${Math.round((item.value / totalBar) * 100)}%`
+                            ? `${Math.round((item.value / totalBar) * 100)} %`
                             : "",
                       },
                       {
@@ -441,7 +453,7 @@ function RealEstateLoan({
                           `${formatAmount(value, 0)} €`,
                         barLabel: (item) =>
                           totalBar > 0
-                            ? `${Math.round((item.value / totalBar) * 100)}%`
+                            ? `${Math.round((item.value / totalBar) * 100)} %`
                             : "",
                       },
                       {
@@ -453,7 +465,7 @@ function RealEstateLoan({
                           `${formatAmount(value, 0)} €`,
                         barLabel: (item) =>
                           totalBar > 0 && item.value > 0
-                            ? `${Math.round((item.value / totalBar) * 100)}%`
+                            ? `${Math.round((item.value / totalBar) * 100)} %`
                             : "",
                       },
                     ]}
@@ -504,7 +516,7 @@ function RealEstateLoan({
                         paddingAngle: 3,
                         cornerRadius: 4,
                         arcLabel: (item) =>
-                          `${Math.round((item.value / pieTotal) * 100)}%`,
+                          `${Math.round((item.value / pieTotal) * 100)} %`,
                         arcLabelMinAngle: 12,
                       },
                     ]}
@@ -560,9 +572,8 @@ function RealEstateLoan({
                     variant="body2"
                     sx={{ mt: 1, textAlign: "center", color: "text.secondary" }}
                   >
-                    Financé par : prêt{" "}
-                    {formatAmount(metrics.montantMax, 0)} € · apport{" "}
-                    {formatAmount(metrics.apportValue, 0)} €
+                    Financé par : prêt {formatAmount(metrics.montantMax, 0)} € ·
+                    apport {formatAmount(metrics.apportValue, 0)} €
                   </Typography>
                 </Box>
               </Box>

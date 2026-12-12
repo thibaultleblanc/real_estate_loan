@@ -46,12 +46,12 @@ describe("Salary", () => {
   it("recalcule les metriques quand le brut annuel change", () => {
     render(<SalaryHarness />);
 
-    expect(screen.getAllByText("45000.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("45 000,00").length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByDisplayValue("60000"), {
       target: { value: "120000" },
     });
 
-    expect(screen.getAllByText("90000.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("90 000,00").length).toBeGreaterThan(0);
   });
 });

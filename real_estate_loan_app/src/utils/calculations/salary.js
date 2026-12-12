@@ -126,7 +126,7 @@ export function calculateSalaryMetrics(
 
   return {
     taux,
-    tauxAffichage: `${((1 - taux) * 100).toFixed(0)}%`,
+    tauxAffichage: `${((1 - taux) * 100).toFixed(0)} %`,
     tauxImpot,
     tauxImpotSuggere,
     isTauxImpotManuel,

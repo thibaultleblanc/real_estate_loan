@@ -33,18 +33,39 @@ export function parsePositiveAmount(value) {
   return Math.max(0, parseAmount(value));
 }
 
-// Ratio -> pourcentage lisible, sans zéros inutiles : 0.025 -> "2.5", 0.08 -> "8".
-export function formatPercent(ratio, maxDigits = 2) {
-  if (!Number.isFinite(ratio)) {
-    return "0";
+// Format français : espace entre milliers, virgule décimale
+// (275 511 € ; 3,69 %). Pour l'affichage seulement : les valeurs des champs
+// de saisie restent au format technique (point décimal).
+const LOCALE = "fr-FR";
+const numberFormats = new Map();
+
+function getNumberFormat(minDigits, maxDigits) {
+  const key = `${minDigits}-${maxDigits}`;
+  if (!numberFormats.has(key)) {
+    numberFormats.set(
+      key,
+      new Intl.NumberFormat(LOCALE, {
+        minimumFractionDigits: minDigits,
+        maximumFractionDigits: maxDigits,
+      }),
+    );
   }
-  return String(Number((ratio * 100).toFixed(maxDigits)));
+  return numberFormats.get(key);
+}
+
+// Nombre sans zéros inutiles : 3.69 -> "3,69", 4 -> "4", 1500 -> "1 500".
+export function formatNumber(value, maxDigits = 2) {
+  return getNumberFormat(0, maxDigits).format(
+    Number.isFinite(value) ? value : 0,
+  );
+}
+
+// Ratio -> pourcentage lisible, sans zéros inutiles : 0.025 -> "2,5", 0.08 -> "8".
+export function formatPercent(ratio, maxDigits = 2) {
+  return formatNumber(Number.isFinite(ratio) ? ratio * 100 : 0, maxDigits);
 }
 
 export function formatAmount(value, digits = 2) {
-  if (!Number.isFinite(value)) {
-    return (0).toFixed(digits);
-  }
-
-  return value.toFixed(digits);
+  const safeValue = Number.isFinite(value) ? value : 0;
+  return getNumberFormat(digits, digits).format(safeValue);
 }

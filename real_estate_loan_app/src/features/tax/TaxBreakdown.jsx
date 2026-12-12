@@ -66,7 +66,7 @@ function TaxBreakdown({
         </Box>
         <Box sx={{ width: { xs: "100%", sm: 260 } }}>
           <Typography variant="body2" sx={{ mb: 0.5 }}>
-            Taux d&apos;imposition : {sliderValue.toFixed(1)}%
+            Taux d&apos;imposition : {formatAmount(sliderValue, 1)} %
           </Typography>
           <Slider
             value={sliderValue}
@@ -92,7 +92,7 @@ function TaxBreakdown({
                 >
                   Revenir au taux suggéré
                   {Number.isFinite(suggestedTaxRate)
-                    ? ` (${suggestedTaxRate.toFixed(1)} %)`
+                    ? ` (${formatAmount(suggestedTaxRate, 1)} %)`
                     : ""}
                 </Button>
               </>
@@ -170,7 +170,7 @@ function TaxBreakdown({
                 <TableRow key={`${row.label}-${row.rate}`}>
                   <TableCell>{row.label}</TableCell>
                   <TableCell align="right">
-                    {(row.rate * 100).toFixed(0)}%
+                    {formatAmount(row.rate * 100, 0)} %
                   </TableCell>
                   <TableCell align="right">
                     {formatAmount(row.taxableAmount)}

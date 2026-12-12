@@ -8,9 +8,10 @@ import {
 } from "../../constants/project";
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
 import { DEFAULT_SCENARIO } from "../scenario/model";
-import { calculateLoanSummary, clampDuree } from "./loan";
+import { calculateLoanSummary, clampDuree, getMontantMax } from "./loan";
 import {
   MAX_FRAIS_GARANTIE_PERCENT,
+  ROUNDING_TOLERANCE_EUR,
   parseAmount,
   parsePositiveAmount,
 } from "./shared";
@@ -153,15 +154,29 @@ export function calculateProjectFinancing({
     ? montantEmprunteSaisi
     : pretNecessaire;
 
-  const fraisGarantie = montantEmprunte * tauxGarantie;
+  // Le prêt nécessaire est arrondi à l'euro supérieur : ces centimes en
+  // trop sont comptés dans la garantie, pour que coût et financement
+  // affichent le même total quand le plan est équilibré.
+  const fraisGarantie =
+    isMontantSaisi || pretNecessaire === 0
+      ? montantEmprunte * tauxGarantie
+      : montantEmprunte - (valeurBien + fraisNotaire - apport);
   const coutProjet = valeurBien + fraisNotaire + fraisGarantie;
   const financement = apport + montantEmprunte;
   // > 0 : excédent ; < 0 : il manque de l'argent.
   const ecart = financement - coutProjet;
   const loanToValue =
     valeurBien > 0 ? (montantEmprunte / valeurBien) * 100 : null;
+  // Frais (notaire + garantie) que l'apport ne couvre pas : ils sont
+  // financés par le prêt (prêt « à 110 % »), ce que les banques acceptent
+  // rarement.
+  const fraisTotaux = fraisNotaire + fraisGarantie;
+  const fraisFinancesParPret = Math.max(0, fraisTotaux - apport);
+  const apportCouvreLesFrais =
+    valeurBien <= 0 || fraisFinancesParPret < ROUNDING_TOLERANCE_EUR;
 
   return {
+    valeurBien,
     tauxNotaire,
     fraisNotaire,
     tauxGarantie,
@@ -174,6 +189,31 @@ export function calculateProjectFinancing({
     financement,
     ecart,
     loanToValue,
+    fraisTotaux,
+    fraisFinancesParPret,
+    apportCouvreLesFrais,
+  };
+}
+
+// Prêt maximum avec les conditions du projet (revenu, durée, taux et
+// assurance actuels) au seuil d'endettement des réglages.
+export function calculateProjectCapacity({
+  revenu,
+  dureePret,
+  rate,
+  insurance,
+  settings = DEFAULT_FACTORY_SETTINGS,
+}) {
+  const seuil =
+    settings.tauxEndettement ?? DEFAULT_FACTORY_SETTINGS.tauxEndettement;
+  const mensualiteMax = Math.max(0, revenu) * seuil;
+  return {
+    seuilPercent: seuil * 100,
+    mensualiteMax,
+    montantMax:
+      mensualiteMax > 0
+        ? getMontantMax(mensualiteMax, dureePret, rate, insurance)
+        : 0,
   };
 }
 

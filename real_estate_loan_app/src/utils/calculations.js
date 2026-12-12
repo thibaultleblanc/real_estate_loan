@@ -15,6 +15,7 @@ export {
 export {
   calculateProjectMetrics,
   calculateNegotiationGains,
+  calculateProjectCapacity,
   calculateProjectFinancing,
   getMaxRabais,
   getNegotiationRateBounds,
@@ -24,6 +25,7 @@ export {
 export { calculateFinancingFlows } from "./calculations/financing";
 export {
   formatAmount,
+  formatNumber,
   formatPercent,
   parseAmount,
   parsePositiveAmount,

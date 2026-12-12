@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateLoanSummary,
+  calculateProjectCapacity,
   calculateProjectFinancing,
   calculateProjectMetrics,
   resolveProjectInputs,
@@ -53,10 +55,26 @@ describe("calculateProjectMetrics", () => {
 
 describe("getMarketLoanRates", () => {
   it("donne le barème aux durées connues et interpole entre elles", () => {
-    expect(getMarketLoanRates(20)).toEqual({ bon: 3.45, moyen: 3.69, mauvais: 4.0 });
-    expect(getMarketLoanRates(22)).toEqual({ bon: 3.49, moyen: 3.7, mauvais: 4.08 });
-    expect(getMarketLoanRates(10)).toEqual({ bon: 3.25, moyen: 3.44, mauvais: 3.9 });
-    expect(getMarketLoanRates(30)).toEqual({ bon: 3.55, moyen: 3.72, mauvais: 4.2 });
+    expect(getMarketLoanRates(20)).toEqual({
+      bon: 3.45,
+      moyen: 3.69,
+      mauvais: 4.0,
+    });
+    expect(getMarketLoanRates(22)).toEqual({
+      bon: 3.49,
+      moyen: 3.7,
+      mauvais: 4.08,
+    });
+    expect(getMarketLoanRates(10)).toEqual({
+      bon: 3.25,
+      moyen: 3.44,
+      mauvais: 3.9,
+    });
+    expect(getMarketLoanRates(30)).toEqual({
+      bon: 3.55,
+      moyen: 3.72,
+      mauvais: 4.2,
+    });
   });
 });
 
@@ -78,7 +96,10 @@ describe("resolveProjectInputs", () => {
       salaryMetrics: { stableNetMensuel: 3200.4 },
     });
 
-    expect(inputs.revenuNetBancaire).toEqual({ value: 3200, isInherited: true });
+    expect(inputs.revenuNetBancaire).toEqual({
+      value: 3200,
+      isInherited: true,
+    });
     expect(inputs.apport.value).toBe(30000);
     expect(inputs.dureePret).toEqual({ value: 25, isInherited: true });
     expect(inputs.isNeuf).toEqual({ value: true, isInherited: true });
@@ -133,8 +154,12 @@ describe("calculateProjectFinancing", () => {
     expect(financing.pretNecessaire).toBe(244898);
     expect(financing.isMontantSaisi).toBe(false);
     expect(financing.fraisNotaire).toBe(20000);
-    expect(financing.fraisGarantie).toBeCloseTo(4897.96, 2);
-    expect(Math.abs(financing.ecart)).toBeLessThan(1);
+    // Les 4 centimes d'arrondi du prêt sont comptés dans la garantie :
+    // coût et financement affichent le même total.
+    expect(financing.fraisGarantie).toBeCloseTo(4898, 6);
+    expect(financing.coutProjet).toBeCloseTo(financing.financement, 6);
+    expect(financing.ecart).toBeCloseTo(0, 6);
+    expect(financing.apportCouvreLesFrais).toBe(true);
     expect(financing.loanToValue).toBeCloseTo(97.96, 2);
   });
 
@@ -148,6 +173,45 @@ describe("calculateProjectFinancing", () => {
     // Coût : 250 000 + 20 000 + 4 000 ; financement : 230 000
     expect(financing.coutProjet).toBe(274000);
     expect(financing.ecart).toBe(-44000);
+  });
+
+  it("signale les frais que l'apport ne couvre pas", () => {
+    const financing = calculateProjectFinancing({ ...base, apport: 5000 });
+
+    // Frais : notaire 20 000 + garantie ≈ 5 408 ; apport 5 000.
+    expect(financing.apportCouvreLesFrais).toBe(false);
+    expect(financing.fraisFinancesParPret).toBeCloseTo(
+      financing.fraisTotaux - 5000,
+      6,
+    );
+    expect(financing.loanToValue).toBeGreaterThan(100);
+  });
+
+  it("calcule le prêt maximum avec les conditions du projet", () => {
+    const capacity = calculateProjectCapacity({
+      revenu: 4000,
+      dureePret: 25,
+      rate: 3.72,
+      insurance: 0.35,
+      settings: DEFAULT_FACTORY_SETTINGS,
+    });
+    const atTwentyYears = calculateProjectCapacity({
+      revenu: 4000,
+      dureePret: 20,
+      rate: 3.72,
+      insurance: 0.35,
+      settings: DEFAULT_FACTORY_SETTINGS,
+    });
+
+    expect(capacity.seuilPercent).toBeCloseTo(35, 6);
+    expect(capacity.mensualiteMax).toBeCloseTo(1400, 6);
+    // La mensualité au prêt maximum retombe sur 1 400 €.
+    expect(
+      calculateLoanSummary(capacity.montantMax, 25, 3.72, 0.35, 4000)
+        .monthlyTotal,
+    ).toBeCloseTo(1400, 4);
+    // Plus long = on emprunte plus : la durée du projet compte.
+    expect(capacity.montantMax).toBeGreaterThan(atTwentyYears.montantMax);
   });
 
   it("ne propose pas de prêt sans valeur de bien", () => {

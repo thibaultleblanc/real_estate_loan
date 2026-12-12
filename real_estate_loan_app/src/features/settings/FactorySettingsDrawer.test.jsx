@@ -56,8 +56,12 @@ describe("FactorySettingsDrawer", () => {
     );
 
     expect(screen.getByLabelText(/abattement minimum/i)).toHaveValue(509);
-    expect(screen.getAllByText(/vérifié le 07\/12\/2026/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/à vérifier/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/vérifié le 07\/12\/2026/i).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/vérifié le 12\/12\/2026/i).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByLabelText("Bon – 20 ans")).toHaveValue(3.45);
     expect(screen.getByLabelText("Moyen – 20 ans")).toHaveValue(3.69);
     expect(screen.getByLabelText("Mauvais – Assurance")).toHaveValue(0.45);

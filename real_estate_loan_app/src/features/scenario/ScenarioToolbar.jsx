@@ -1,8 +1,25 @@
-import { Button, Stack, Typography } from "@mui/material";
+import { useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { SCENARIO_STEP_COUNT } from "../../constants/scenarioFlow";
 import { BRAND_COLORS } from "../../themeTokens";
 
 function ScenarioToolbar({ scenario, onExport, onImportRequest, onReset }) {
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+
+  function confirmReset() {
+    setIsResetDialogOpen(false);
+    onReset();
+  }
+
   return (
     <Stack
       direction={{ xs: "column", md: "row" }}
@@ -19,7 +36,7 @@ function ScenarioToolbar({ scenario, onExport, onImportRequest, onReset }) {
       }}
     >
       <Typography sx={{ color: BRAND_COLORS.primary, fontWeight: 700 }}>
-        Scenario en cours: etape {scenario.currentStep + 1} /{" "}
+        Scénario en cours : étape {scenario.currentStep + 1} /{" "}
         {SCENARIO_STEP_COUNT}
       </Typography>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
@@ -29,10 +46,38 @@ function ScenarioToolbar({ scenario, onExport, onImportRequest, onReset }) {
         <Button variant="outlined" onClick={onImportRequest}>
           Importer JSON
         </Button>
-        <Button variant="text" color="inherit" onClick={onReset}>
-          Reinitialiser
+        <Button
+          variant="text"
+          color="inherit"
+          onClick={() => setIsResetDialogOpen(true)}
+        >
+          Réinitialiser
         </Button>
       </Stack>
+
+      <Dialog
+        open={isResetDialogOpen}
+        onClose={() => setIsResetDialogOpen(false)}
+        aria-labelledby="reset-dialog-title"
+      >
+        <DialogTitle id="reset-dialog-title">
+          Réinitialiser le scénario ?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Toutes vos saisies et vos réglages seront effacés, sans retour
+            possible. Exportez le scénario avant si vous voulez le garder.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setIsResetDialogOpen(false)} autoFocus>
+            Annuler
+          </Button>
+          <Button color="error" variant="contained" onClick={confirmReset}>
+            Réinitialiser
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 }

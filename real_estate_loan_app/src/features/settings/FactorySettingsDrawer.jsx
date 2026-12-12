@@ -255,7 +255,7 @@ function FactorySettingsDrawer({
                               sx={{ color: "text.secondary" }}
                             >
                               {isLast
-                                ? `Tranche ${index + 1} (a partir de ${lowerBound} €)`
+                                ? `Tranche ${index + 1} (à partir de ${lowerBound} €)`
                                 : `Tranche ${index + 1} (${lowerBound} € a ${bracket.upTo} €)`}
                             </Typography>
                             <Stack
@@ -280,7 +280,7 @@ function FactorySettingsDrawer({
                                 disabled={isLast}
                                 helperText={
                                   isLast
-                                    ? "Derniere tranche: sans plafond"
+                                    ? "Dernière tranche : sans plafond"
                                     : undefined
                                 }
                               />
@@ -346,7 +346,7 @@ function FactorySettingsDrawer({
           fontSize: "2.4rem",
           lineHeight: 1,
         }}
-        aria-label={open ? "Fermer les reglages" : "Ouvrir les reglages"}
+        aria-label={open ? "Fermer les réglages" : "Ouvrir les réglages"}
       >
         ⚙
       </Button>
@@ -364,14 +364,14 @@ function FactorySettingsDrawer({
         >
           <Box>
             <Typography variant="overline" sx={{ letterSpacing: 1.5 }}>
-              Parametres usine
+              Paramètres usine
             </Typography>
             <Typography variant="h5" sx={{ fontWeight: 700 }}>
-              Reglages live
+              Réglages en direct
             </Typography>
             <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
               Ces valeurs pilotent les calculs du site en direct et sont
-              sauvegardees dans le scenario.
+              sauvegardées dans le scénario.
             </Typography>
           </Box>
 
@@ -387,7 +387,7 @@ function FactorySettingsDrawer({
                 userSelect: "none",
               }}
             >
-              {isAllExpanded ? "Tout reduire" : "Tout deplier"}
+              {isAllExpanded ? "Tout réduire" : "Tout déplier"}
             </Typography>
             {SETTINGS_SECTIONS.map((section) => (
               <Accordion
@@ -477,7 +477,7 @@ function FactorySettingsDrawer({
           </Stack>
 
           <Button variant="outlined" onClick={onReset}>
-            Reinitialiser les reglages usine
+            Réinitialiser les réglages usine
           </Button>
         </Box>
       </Drawer>

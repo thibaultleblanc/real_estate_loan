@@ -16,7 +16,7 @@ export const SCENARIO_FIRST_STEP_INDEX = 0;
 export const SCENARIO_STEP_COUNT = SCENARIO_STEPS.length;
 export const SCENARIO_LAST_STEP_INDEX = SCENARIO_STEP_COUNT - 1;
 
-export const SCENARIO_TITLE = "Revenu, Capacite, Projet, Rentabilité";
+export const SCENARIO_TITLE = "Revenu, Capacité, Projet, Rentabilité";
 
 export function clampScenarioStep(step) {
   if (!Number.isInteger(step)) {

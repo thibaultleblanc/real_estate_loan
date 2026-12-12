@@ -28,7 +28,9 @@ function TaxBreakdown({
   nbMois = 12,
   taxRate,
   isSliderTouched,
+  suggestedTaxRate = null,
   onTaxRateChange,
+  onResetTaxRate,
 }) {
   const breakdown = taxBreakdown || { brackets: [], totalTax: 0 };
   const [expanded, setExpanded] = useState(false);
@@ -53,7 +55,7 @@ function TaxBreakdown({
       >
         <Box>
           <Typography variant="subtitle2" sx={{ color: "text.secondary" }}>
-            Impot ajuste
+            Impôt ajusté
           </Typography>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>
             {formatAmount(annualTaxDisplay)} € / an
@@ -78,6 +80,26 @@ function TaxBreakdown({
             }}
             aria-label="Taux d'imposition"
           />
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {isSliderTouched ? (
+              <>
+                Taux choisi.{" "}
+                <Button
+                  variant="text"
+                  size="small"
+                  onClick={() => onResetTaxRate?.()}
+                  sx={{ p: 0, minWidth: 0, verticalAlign: "baseline" }}
+                >
+                  Revenir au taux suggéré
+                  {Number.isFinite(suggestedTaxRate)
+                    ? ` (${suggestedTaxRate.toFixed(1)} %)`
+                    : ""}
+                </Button>
+              </>
+            ) : (
+              "Taux suggéré d'après le barème"
+            )}
+          </Typography>
         </Box>
         <Button
           variant="text"
@@ -88,7 +110,7 @@ function TaxBreakdown({
             alignSelf: { xs: "flex-start", sm: "center" },
           }}
         >
-          {expanded ? "Masquer le detail" : "Voir le detail"}
+          {expanded ? "Masquer le détail" : "Voir le détail"}
         </Button>
       </Box>
 
@@ -139,8 +161,8 @@ function TaxBreakdown({
               <TableRow>
                 <TableCell>Tranche (€)</TableCell>
                 <TableCell align="right">Taux</TableCell>
-                <TableCell align="right">Base taxee (€)</TableCell>
-                <TableCell align="right">Impot (€)</TableCell>
+                <TableCell align="right">Base taxée (€)</TableCell>
+                <TableCell align="right">Impôt (€)</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>

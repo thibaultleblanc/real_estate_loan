@@ -19,6 +19,7 @@ import {
   PARTS_FISCALES_MIN,
   PARTS_FISCALES_STEP,
 } from "../../utils/calculations/tax";
+import { MONTHS_PER_YEAR } from "../../utils/calculations/shared";
 import { BRAND_GRADIENTS } from "../../themeTokens";
 
 function Salary({
@@ -107,7 +108,7 @@ function Salary({
                       }
                       slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
                       size="small"
-                      sx={{ width: 100 }}
+                      sx={{ width: "12ch" }}
                     />
                   </TableCell>
                   <TableCell>{formatAmount(metrics.annuelNet)}</TableCell>
@@ -254,7 +255,7 @@ function Salary({
           >
             <TextField
               id="interessement"
-              label="Interessement"
+              label="Intéressement"
               variant="standard"
               value={salary.interessement}
               onChange={(e) => onFieldChange("interessement", e.target.value)}
@@ -272,7 +273,7 @@ function Salary({
               color="primary"
               size="small"
               sx={{ justifySelf: "center" }}
-              slotProps={{ input: { "aria-label": "Interessement PEE/PERCO" } }}
+              slotProps={{ input: { "aria-label": "Intéressement PEE/PERCO" } }}
             />
             <Switch
               checked={salary.interessementStable}
@@ -285,7 +286,7 @@ function Salary({
               color="primary"
               size="small"
               sx={{ justifySelf: "center" }}
-              slotProps={{ input: { "aria-label": "Interessement stable" } }}
+              slotProps={{ input: { "aria-label": "Intéressement stable" } }}
             />
           </FormControl>
           <FormControl
@@ -443,9 +444,11 @@ function Salary({
             nbMois={metrics.nbMois}
             taxRate={metrics.tauxImpot}
             isSliderTouched={isTaxSliderTouched}
+            suggestedTaxRate={metrics.tauxImpotSuggere}
             onTaxRateChange={(nextValue) =>
               onFieldChange("tauxImpot", nextValue)
             }
+            onResetTaxRate={() => onFieldChange("tauxImpot", "")}
           />
         </Box>
 
@@ -463,7 +466,7 @@ function Salary({
             </TableHead>
             <TableBody>
               <TableRow>
-                <TableCell>Remuneration brute totale</TableCell>
+                <TableCell>Rémunération brute totale</TableCell>
                 <TableCell align="right">
                   {formatAmount(metrics.totalBrut)}
                 </TableCell>
@@ -472,7 +475,7 @@ function Salary({
                 </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>Remuneration nette totale</TableCell>
+                <TableCell>Rémunération nette totale</TableCell>
                 <TableCell align="right">
                   {formatAmount(metrics.totalNetAnnuel)}
                 </TableCell>
@@ -490,7 +493,7 @@ function Salary({
                 </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>Net apres impot</TableCell>
+                <TableCell>Net après impôt</TableCell>
                 <TableCell align="right">
                   {formatAmount(metrics.totalNetApresImpotAnnuel)}
                 </TableCell>
@@ -501,6 +504,14 @@ function Salary({
               <TableRow sx={{ fontWeight: "bold" }}>
                 <TableCell sx={{ fontWeight: "bold" }}>
                   Revenu net bancaire
+                  {metrics.nbMois !== MONTHS_PER_YEAR && (
+                    <Typography
+                      variant="caption"
+                      sx={{ display: "block", color: "text.secondary" }}
+                    >
+                      Mensuel = annuel ÷ {MONTHS_PER_YEAR}, comme la banque
+                    </Typography>
+                  )}
                 </TableCell>
                 <TableCell align="right" sx={{ fontWeight: "bold" }}>
                   {formatAmount(metrics.stableNetAnnuel)}

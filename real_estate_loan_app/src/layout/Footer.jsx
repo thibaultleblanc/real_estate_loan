@@ -24,7 +24,7 @@ function Footer() {
               align="center"
               sx={{ width: "100%", color: BRAND_COLORS.textSecondary }}
             >
-              © 2025 - Réalisé avec Material UI
+              © {new Date().getFullYear()} - Réalisé avec Material UI
             </Typography>
           }
         />

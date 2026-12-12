@@ -95,7 +95,12 @@ describe("import/export", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
 
+    vi.useFakeTimers();
     exportScenarioToFile(createDefaultScenario());
+    // Le fichier n'est libéré qu'après un délai (Safari).
+    expect(revokeObjectURLSpy).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    vi.useRealTimers();
 
     expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);

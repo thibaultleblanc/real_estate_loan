@@ -4,22 +4,12 @@ import {
 } from "../../constants/marketRates";
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
 import { DEFAULT_SCENARIO } from "../scenario/model";
+import { clampDuree } from "./loan";
 import {
   MAX_FRAIS_GARANTIE_PERCENT,
   parseAmount,
   parsePositiveAmount,
 } from "./shared";
-
-// Durée du prêt ramenée dans les bornes des réglages d'usine.
-export function clampDuree(duree, settings = DEFAULT_FACTORY_SETTINGS) {
-  const min = settings.dureeMinAnnees ?? DEFAULT_FACTORY_SETTINGS.dureeMinAnnees;
-  const max = Math.max(
-    min,
-    settings.dureeMaxAnnees ?? DEFAULT_FACTORY_SETTINGS.dureeMaxAnnees,
-  );
-  const value = Number.isFinite(duree) ? Math.round(duree) : min;
-  return Math.min(max, Math.max(min, value));
-}
 
 export function calculateProjectMetrics(project = {}) {
   const valeurBien = Math.max(0, parseAmount(project.valeurBien));

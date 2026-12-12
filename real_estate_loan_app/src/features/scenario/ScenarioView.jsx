@@ -107,7 +107,7 @@ function ScenarioView() {
             disabled={scenario.currentStep === SCENARIO_FIRST_STEP_INDEX}
             onClick={() => setCurrentStep(scenario.currentStep - 1)}
           >
-            Precedent
+            Précédent
           </Button>
           <Button
             variant="contained"

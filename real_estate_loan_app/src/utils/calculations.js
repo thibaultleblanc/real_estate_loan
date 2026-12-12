@@ -6,6 +6,7 @@ export { getSalaryRate, calculateSalaryMetrics } from "./calculations/salary";
 export {
   getMontantMax,
   calculateLoanMetrics,
+  clampDuree,
   calculateMonthlyPayment,
   calculateLoanSummary,
   buildAmortizationSeries,
@@ -13,12 +14,12 @@ export {
 export {
   calculateProjectMetrics,
   calculateProjectFinancing,
-  clampDuree,
   resolveProjectInputs,
 } from "./calculations/project";
 export { calculateFinancingFlows } from "./calculations/financing";
 export {
   formatAmount,
+  formatPercent,
   parseAmount,
   parsePositiveAmount,
   ROUNDING_TOLERANCE_EUR,

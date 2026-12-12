@@ -248,3 +248,39 @@ describe("répartition du financement", () => {
     expect(metrics.coutTotalOperation).toBeCloseTo(376000, -1);
   });
 });
+
+describe("corrections de la passe « petits bugs »", () => {
+  it("garde le taux d'impôt choisi au curseur au lieu de la suggestion", () => {
+    const base = { brutAnnuel: "42000", isCadre: true };
+    const suggested = calculateSalaryMetrics({ ...base, tauxImpot: "" });
+    const manual = calculateSalaryMetrics({ ...base, tauxImpot: "4" });
+
+    expect(suggested.isTauxImpotManuel).toBe(false);
+    expect(suggested.tauxImpot).toBe(6);
+    expect(manual.isTauxImpotManuel).toBe(true);
+    expect(manual.tauxImpot).toBe(4);
+    expect(manual.tauxImpotSuggere).toBe(6);
+  });
+
+  it("calcule le revenu bancaire en annuel ÷ 12 même avec un 13e mois", () => {
+    const settings = { ...DEFAULT_FACTORY_SETTINGS, nbMois: 13 };
+    const metrics = calculateSalaryMetrics(
+      { brutAnnuel: "39000", isCadre: true },
+      settings,
+    );
+
+    expect(metrics.mensuelNet).toBeCloseTo((39000 * 0.75) / 13, 6);
+    expect(metrics.stableNetMensuel).toBeCloseTo((39000 * 0.75) / 12, 6);
+  });
+
+  it("ramène la durée du prêt dans les bornes des réglages", () => {
+    const metrics = calculateLoanMetrics({
+      netMensuel: 4000,
+      loan: { ...REFERENCE_LOAN, duree: 25 },
+      settings: { ...DEFAULT_FACTORY_SETTINGS, dureeMaxAnnees: 20 },
+    });
+
+    expect(metrics.duree).toBe(20);
+    expect(metrics.nbMensualites).toBe(240);
+  });
+});

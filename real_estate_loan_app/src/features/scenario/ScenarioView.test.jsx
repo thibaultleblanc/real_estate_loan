@@ -24,17 +24,17 @@ describe("ScenarioView integration", () => {
     render(<ScenarioView />);
 
     const nextButton = screen.getByRole("button", { name: "Suivant" });
-    const previousButton = screen.getByRole("button", { name: "Precedent" });
+    const previousButton = screen.getByRole("button", { name: "Précédent" });
 
     expect(previousButton).toBeDisabled();
-    expect(screen.getByText(/etape 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/étape 1/i)).toBeInTheDocument();
 
     fireEvent.click(nextButton);
     fireEvent.click(nextButton);
     fireEvent.click(nextButton);
 
     expect(nextButton).toBeDisabled();
-    expect(screen.getByText(/etape 4/i)).toBeInTheDocument();
+    expect(screen.getByText(/étape 4/i)).toBeInTheDocument();
 
     await waitFor(() => {
       const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
@@ -59,11 +59,14 @@ describe("ScenarioView integration", () => {
 
     expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:scenario");
+    await waitFor(
+      () => expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:scenario"),
+      { timeout: 3000 },
+    );
 
     const input = container.querySelector("input[type='file']");
     const file = new File(
-      [JSON.stringify({ currentStep: 2 })],
+      [JSON.stringify({ currentStep: 2, salary: { brutAnnuel: "50000" } })],
       "scenario.json",
       {
         type: "application/json",
@@ -73,7 +76,7 @@ describe("ScenarioView integration", () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(screen.getByText(/etape 3/i)).toBeInTheDocument();
+      expect(screen.getByText(/étape 3/i)).toBeInTheDocument();
     });
 
     await waitFor(() => {
@@ -84,5 +87,36 @@ describe("ScenarioView integration", () => {
     createObjectURLSpy.mockRestore();
     revokeObjectURLSpy.mockRestore();
     clickSpy.mockRestore();
+  });
+
+  it("refuse un fichier sans scénario et conserve le scénario actuel", async () => {
+    window.localStorage.clear();
+    const { container } = render(<ScenarioView />);
+    fireEvent.click(screen.getByRole("button", { name: "Suivant" }));
+    expect(screen.getByText(/étape 2/i)).toBeInTheDocument();
+
+    const input = container.querySelector("input[type='file']");
+    const file = new File([JSON.stringify({ foo: 1 })], "autre.json", {
+      type: "application/json",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/ne contient pas de scénario/i),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText(/étape 2/i)).toBeInTheDocument();
+  });
+
+  it("demande confirmation avant de réinitialiser", () => {
+    window.localStorage.clear();
+    render(<ScenarioView />);
+    fireEvent.click(screen.getByRole("button", { name: "Suivant" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    expect(screen.getByText(/réinitialiser le scénario \?/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.getByText(/étape 2/i)).toBeInTheDocument();
   });
 });

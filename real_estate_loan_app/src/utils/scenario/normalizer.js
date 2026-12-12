@@ -1,6 +1,6 @@
 import { createDefaultScenario, SCENARIO_VERSION } from "./model";
 import { clampScenarioStep } from "../../constants/scenarioFlow";
-import { clampDuree } from "../calculations/project";
+import { clampDuree } from "../calculations/loan";
 import {
   MAX_FRAIS_GARANTIE_PERCENT,
   MIN_FRAIS_GARANTIE_PERCENT,

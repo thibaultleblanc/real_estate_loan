@@ -26,7 +26,7 @@ export const SETTINGS_SECTIONS = [
     ],
   },
   {
-    title: "Impots",
+    title: "Impôts",
     hasTaxBrackets: true,
     fields: [
       { key: "tauxCsgCrdsNonDeductible", label: "CSG/CRDS non déductible (salaire)", ...RATIO, step: 0.001 },

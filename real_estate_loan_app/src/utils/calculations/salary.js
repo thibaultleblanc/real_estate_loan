@@ -1,6 +1,10 @@
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
-import { calculateIncomeTax, normalizePartsFiscales } from "./tax";
-import { parseAmount } from "./shared";
+import {
+  calculateIncomeTax,
+  estimateTaxRateFromTaxableIncome,
+  normalizePartsFiscales,
+} from "./tax";
+import { MONTHS_PER_YEAR, parseAmount } from "./shared";
 
 export function getSalaryRate(isCadre, settings = DEFAULT_FACTORY_SETTINGS) {
   return isCadre ? settings.tauxCadre : settings.tauxNonCadre;
@@ -11,8 +15,6 @@ export function calculateSalaryMetrics(
   settings = DEFAULT_FACTORY_SETTINGS,
 ) {
   const brutValue = parseAmount(salary.brutAnnuel);
-  const tauxImpot = Math.max(0, Math.min(100, parseAmount(salary.tauxImpot)));
-  const tauxImpotDecimal = tauxImpot / 100;
   const primesValue = parseAmount(salary.primes);
   const primePartageValeurValue = parseAmount(salary.primePartageValeur);
   const interessementValue = parseAmount(salary.interessement);
@@ -105,13 +107,29 @@ export function calculateSalaryMetrics(
     partsFiscales,
     settings,
   });
-  const impotAnnuel = baseImposableAnnuelle * tauxImpotDecimal;
+  // Taux du prélèvement à la source : vide = taux suggéré par le barème ;
+  // une valeur saisie (curseur) est gardée telle quelle.
+  const tauxImpotSuggere = estimateTaxRateFromTaxableIncome(
+    baseImposableAnnuelle,
+    settings,
+    partsFiscales,
+  );
+  const isTauxImpotManuel =
+    salary.tauxImpot !== undefined &&
+    salary.tauxImpot !== null &&
+    String(salary.tauxImpot).trim() !== "";
+  const tauxImpot = isTauxImpotManuel
+    ? Math.max(0, Math.min(100, parseAmount(salary.tauxImpot)))
+    : tauxImpotSuggere;
+  const impotAnnuel = baseImposableAnnuelle * (tauxImpot / 100);
   const totalNetApresImpotAnnuel = totalNetAnnuel - impotAnnuel;
 
   return {
     taux,
     tauxAffichage: `${((1 - taux) * 100).toFixed(0)}%`,
     tauxImpot,
+    tauxImpotSuggere,
+    isTauxImpotManuel,
     heuresMensuelles: settings.heuresMensuelles,
     nbMois: settings.nbMois,
     brutValue,
@@ -130,7 +148,8 @@ export function calculateSalaryMetrics(
     totalNetMensuel: totalNetAnnuel / settings.nbMois,
     stableAvantagesNet,
     stableNetAnnuel,
-    stableNetMensuel: stableNetAnnuel / settings.nbMois,
+    // Revenu retenu par la banque : annuel ÷ 12, même avec un 13e mois.
+    stableNetMensuel: stableNetAnnuel / MONTHS_PER_YEAR,
     baseImposableAnnuelle,
     baseImposableMensuelle: baseImposableAnnuelle / settings.nbMois,
     partsFiscales,

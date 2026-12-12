@@ -10,7 +10,8 @@ export const DEFAULT_SCENARIO = {
   salary: {
     brutAnnuel: "42000",
     isCadre: true,
-    tauxImpot: "0",
+    // Vide : taux suggéré d'après le barème.
+    tauxImpot: "",
     partsFiscales: "1",
     primes: "",
     primePartageValeur: "",

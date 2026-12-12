@@ -1,50 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  calculateSalaryMetrics,
-  estimateTaxRateFromTaxableIncome,
-} from "../../../utils/calculations";
+import { useMemo } from "react";
+import { calculateSalaryMetrics } from "../../../utils/calculations";
 
 export function useSalaryScenario({ scenario, setScenario }) {
-  const [isTaxSliderTouched, setIsTaxSliderTouched] = useState(false);
-
   const salaryMetrics = useMemo(
     () => calculateSalaryMetrics(scenario.salary, scenario.settings),
     [scenario.salary, scenario.settings],
   );
 
-  useEffect(() => {
-    const suggestedTaxRate = estimateTaxRateFromTaxableIncome(
-      salaryMetrics.baseImposableAnnuelle,
-      scenario.settings,
-      salaryMetrics.partsFiscales,
-    );
-
-    setScenario((prev) => {
-      const prevTaxRate = Number.parseFloat(prev.salary.tauxImpot);
-      if (
-        Number.isFinite(prevTaxRate) &&
-        Math.abs(prevTaxRate - suggestedTaxRate) < 0.05
-      ) {
-        return prev;
-      }
-
-      return {
-        ...prev,
-        salary: {
-          ...prev.salary,
-          tauxImpot: String(suggestedTaxRate),
-        },
-      };
-    });
-  }, [
-    salaryMetrics.baseImposableAnnuelle,
-    salaryMetrics.partsFiscales,
-    scenario.settings,
-    setScenario,
-  ]);
-
   function updateSalaryField(field, value) {
-    setIsTaxSliderTouched(field === "tauxImpot");
     setScenario((prev) => ({
       ...prev,
       salary: {
@@ -54,14 +17,10 @@ export function useSalaryScenario({ scenario, setScenario }) {
     }));
   }
 
-  function resetSalaryUiState() {
-    setIsTaxSliderTouched(false);
-  }
-
   return {
     salaryMetrics,
-    isTaxSliderTouched,
+    // Taux d'impôt choisi au curseur (et non plus suggéré par le barème).
+    isTaxSliderTouched: salaryMetrics.isTauxImpotManuel,
     updateSalaryField,
-    resetSalaryUiState,
   };
 }

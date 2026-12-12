@@ -15,6 +15,7 @@ import {
   calculateProjectFinancing,
   calculateProjectMetrics,
   formatAmount,
+  formatPercent,
   parsePositiveAmount,
   resolveProjectInputs,
   ROUNDING_TOLERANCE_EUR,
@@ -182,11 +183,11 @@ function FinancingPlan({ financing, valeurBien, capaciteMax }) {
       </Typography>
       <PlanRow label="Prix du bien" value={valeurBien} />
       <PlanRow
-        label={`Frais de notaire (${formatAmount(financing.tauxNotaire * 100, 1)} %)`}
+        label={`Frais de notaire (${formatPercent(financing.tauxNotaire)} %)`}
         value={financing.fraisNotaire}
       />
       <PlanRow
-        label={`Frais de garantie (${formatAmount(financing.tauxGarantie * 100, 2)} %)`}
+        label={`Frais de garantie (${formatPercent(financing.tauxGarantie)} %)`}
         value={financing.fraisGarantie}
       />
       <PlanRow label="Total" value={financing.coutProjet} bold />
@@ -487,7 +488,7 @@ function Project({
                   color="primary"
                 />
               }
-              label={`${inputs.isNeuf.value ? "Logement neuf" : "Logement ancien"} (notaire ${formatAmount(financing.tauxNotaire * 100, 1)} %)`}
+              label={`${inputs.isNeuf.value ? "Logement neuf" : "Logement ancien"} (notaire ${formatPercent(financing.tauxNotaire)} %)`}
               sx={{ m: 0 }}
             />
             {inputs.isNeuf.isInherited && (

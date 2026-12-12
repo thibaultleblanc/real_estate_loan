@@ -1,6 +1,10 @@
 // Constantes techniques (pas des paramètres métier : ceux-là sont dans les
 // réglages d'usine, voir constants/referenceData.js).
 
+// La banque annualise les revenus puis divise par 12, quel que soit le
+// nombre de salaires versés (13e mois compris).
+export const MONTHS_PER_YEAR = 12;
+
 // En dessous de cet écart (€), deux montants sont considérés égaux :
 // simple reste d'arrondi.
 export const ROUNDING_TOLERANCE_EUR = 1;
@@ -27,6 +31,14 @@ export function parseAmount(value) {
 // Comme parseAmount, mais jamais négatif (taux, durées, montants saisis).
 export function parsePositiveAmount(value) {
   return Math.max(0, parseAmount(value));
+}
+
+// Ratio -> pourcentage lisible, sans zéros inutiles : 0.025 -> "2.5", 0.08 -> "8".
+export function formatPercent(ratio, maxDigits = 2) {
+  if (!Number.isFinite(ratio)) {
+    return "0";
+  }
+  return String(Number((ratio * 100).toFixed(maxDigits)));
 }
 
 export function formatAmount(value, digits = 2) {

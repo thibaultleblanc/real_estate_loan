@@ -21,9 +21,9 @@ describe("TaxBreakdown", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /voir le detail/i }));
+    fireEvent.click(screen.getByRole("button", { name: /voir le détail/i }));
     expect(
-      screen.getByRole("button", { name: /masquer le detail/i }),
+      screen.getByRole("button", { name: /masquer le détail/i }),
     ).toBeInTheDocument();
     expect(screen.getByText("Tranche (€)")).toBeInTheDocument();
 
@@ -51,7 +51,7 @@ describe("TaxBreakdown", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /voir le detail/i }));
+    fireEvent.click(screen.getByRole("button", { name: /voir le détail/i }));
     const containerBefore = screen.getAllByRole("table")[0].parentElement;
     const classBefore = containerBefore?.className;
 

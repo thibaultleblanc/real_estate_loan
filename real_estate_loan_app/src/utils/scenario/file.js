@@ -1,5 +1,12 @@
 import { normalizeScenario } from "./normalizer";
 
+// Délai avant de libérer le fichier exporté : le libérer dans la foulée du
+// clic peut annuler le téléchargement sur certains navigateurs (Safari).
+const EXPORT_URL_REVOKE_DELAY_MS = 1000;
+
+// Un scénario contient au moins une de ces sections.
+const SCENARIO_SECTIONS = ["salary", "loan", "project", "settings"];
+
 export function exportScenarioToFile(scenario) {
   const safeScenario = normalizeScenario(scenario);
   const payload = {
@@ -19,12 +26,12 @@ export function exportScenarioToFile(scenario) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_REVOKE_DELAY_MS);
 }
 
 export async function importScenarioFromFile(file) {
   if (!file) {
-    throw new Error("Aucun fichier selectionne.");
+    throw new Error("Aucun fichier sélectionné.");
   }
 
   const content = await file.text();
@@ -35,8 +42,17 @@ export async function importScenarioFromFile(file) {
     throw new Error("Le fichier JSON est invalide.");
   }
 
-  if (!parsed || typeof parsed !== "object") {
-    throw new Error("Le format du scenario est invalide.");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Le format du scénario est invalide.");
+  }
+
+  const hasScenarioSection = SCENARIO_SECTIONS.some(
+    (section) => parsed[section] && typeof parsed[section] === "object",
+  );
+  if (!hasScenarioSection) {
+    throw new Error(
+      "Ce fichier ne contient pas de scénario : votre scénario actuel est conservé.",
+    );
   }
 
   return normalizeScenario(parsed);

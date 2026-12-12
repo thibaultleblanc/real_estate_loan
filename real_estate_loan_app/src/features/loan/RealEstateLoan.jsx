@@ -11,7 +11,7 @@ import {
 import { styled } from "@mui/material/styles";
 import { PieChart, pieClasses, BarChart, barClasses } from "@mui/x-charts";
 import { useDrawingArea } from "@mui/x-charts/hooks";
-import { formatAmount } from "../../utils/calculations";
+import { formatAmount, formatPercent } from "../../utils/calculations";
 import { BRAND_COLORS, BRAND_GRADIENTS } from "../../themeTokens";
 import FinancingFlowChart from "./FinancingFlowChart";
 
@@ -114,7 +114,7 @@ function RealEstateLoan({
         width: "100%",
       }}
     >
-      {/* Bandeau Capacite d'emprunt */}
+      {/* Bandeau Capacité d'emprunt */}
       <Box
         sx={{
           width: { xs: "95%", md: "90%" },
@@ -175,15 +175,23 @@ function RealEstateLoan({
             <TextField
               label="Revenu net bancaire mensuel (€)"
               type="number"
-              value={
-                loan.revenuNetBancaire ||
-                Math.round(salaryMetrics?.stableNetMensuel || 0)
-              }
+              value={loan.revenuNetBancaire ?? ""}
+              placeholder={String(
+                Math.round(salaryMetrics?.stableNetMensuel || 0),
+              )}
               onChange={(e) =>
                 onFieldChange("revenuNetBancaire", e.target.value)
               }
               size="small"
-              slotProps={{ htmlInput: { min: 0, step: 1 } }}
+              helperText={
+                String(loan.revenuNetBancaire ?? "").trim() === ""
+                  ? "Repris de l'étape Revenu"
+                  : "Videz pour reprendre le revenu de l'étape Revenu"
+              }
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { min: 0, step: 1 },
+              }}
               sx={{ mb: 2, width: "100%" }}
             />
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
@@ -214,10 +222,10 @@ function RealEstateLoan({
               Prêt
             </Box>
             <Typography gutterBottom sx={{ fontSize: "0.875rem" }}>
-              Durée (années) : {loan.duree}
+              Durée (années) : {metrics.duree}
             </Typography>
             <Slider
-              value={loan.duree}
+              value={metrics.duree}
               min={settings.dureeMinAnnees}
               max={settings.dureeMaxAnnees}
               step={1}
@@ -234,7 +242,7 @@ function RealEstateLoan({
               size="small"
               helperText={
                 metrics.isTauxAnnuelInherited
-                  ? `Taux moyen du marché sur ${loan.duree} ans`
+                  ? `Taux moyen du marché sur ${metrics.duree} ans`
                   : "Videz pour reprendre le taux moyen du marché"
               }
               slotProps={{
@@ -302,8 +310,8 @@ function RealEstateLoan({
               }
               label={
                 loan.isNeuf
-                  ? `Logement neuf (${Math.round(settings.fraisNotaireNeuf * 100)}% frais)`
-                  : `Logement ancien (${Math.round(settings.fraisNotaireAncien * 100)}% frais)`
+                  ? `Logement neuf (${formatPercent(settings.fraisNotaireNeuf)} % de frais)`
+                  : `Logement ancien (${formatPercent(settings.fraisNotaireAncien)} % de frais)`
               }
             />
           </Box>

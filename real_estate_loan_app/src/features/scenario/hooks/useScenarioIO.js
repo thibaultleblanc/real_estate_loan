@@ -43,7 +43,7 @@ export function useScenarioIO() {
       setScenario(importedScenario);
       setErrorMessage("");
     } catch (error) {
-      setErrorMessage(error.message || "Echec de l'import du scenario.");
+      setErrorMessage(error.message || "Échec de l'import du scénario.");
     } finally {
       event.target.value = "";
     }

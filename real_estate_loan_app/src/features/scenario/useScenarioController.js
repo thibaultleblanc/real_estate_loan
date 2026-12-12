@@ -20,12 +20,8 @@ export function useScenarioController() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  const {
-    salaryMetrics,
-    isTaxSliderTouched,
-    updateSalaryField,
-    resetSalaryUiState,
-  } = useSalaryScenario({ scenario, setScenario });
+  const { salaryMetrics, isTaxSliderTouched, updateSalaryField } =
+    useSalaryScenario({ scenario, setScenario });
 
   const { loanMetrics, updateLoanField } = useLoanScenario({
     scenario,
@@ -69,7 +65,6 @@ export function useScenarioController() {
   }
 
   function handleReset() {
-    resetSalaryUiState();
     resetScenarioData();
   }
 

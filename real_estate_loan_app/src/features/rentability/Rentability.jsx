@@ -18,15 +18,11 @@ function Rentability() {
         variant="h5"
         sx={{ fontWeight: 700, color: BRAND_COLORS.primary, mb: 1 }}
       >
-        Rentabilite
+        Rentabilité
       </Typography>
       <Typography sx={{ color: BRAND_COLORS.textSecondary }}>
-        Cette etape sera dediee au calcul de rentabilite immobiliere (cashflow,
-        rendement brut/net, vacance locative, fiscalite).
-      </Typography>
-      <Typography sx={{ color: BRAND_COLORS.textSecondary, mt: 1 }}>
-        Le placeholder est deja integre au parcours pour preparer l'evolution
-        future sans casser les scenarios sauvegardes.
+        Bientôt disponible : le calcul de rentabilité locative (cash-flow,
+        rendement brut et net, vacance locative, fiscalité).
       </Typography>
     </Box>
   );

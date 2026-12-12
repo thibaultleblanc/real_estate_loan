@@ -39,9 +39,9 @@ describe("FactorySettingsDrawer", () => {
       />,
     );
 
-    const toggleAll = screen.getByText(/tout reduire/i);
+    const toggleAll = screen.getByText(/tout réduire/i);
     fireEvent.click(toggleAll);
-    expect(screen.getByText(/tout deplier/i)).toBeInTheDocument();
+    expect(screen.getByText(/tout déplier/i)).toBeInTheDocument();
   });
 
   it("affiche les réglages d'impôts et leur date de vérification", () => {

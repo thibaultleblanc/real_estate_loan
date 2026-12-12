@@ -28,6 +28,7 @@ import {
   formatSignedEuros,
   getGainColor,
 } from "./format";
+import NegotiationQuickFacts from "./NegotiationQuickFacts";
 import SectionBanner from "./SectionBanner";
 
 // Courbe « avant négociation » en gris, pour la distinguer de la négociée.
@@ -149,6 +150,7 @@ function NegotiationSimulator({
   variants,
   simulation,
   onSimulationChange,
+  negotiation,
 }) {
   const [good, current, bad] = variants;
   const valeurBien = financingInput.valeurBien;
@@ -267,6 +269,16 @@ function NegotiationSimulator({
           gap: 2,
         }}
       >
+        <Box>
+          <Typography sx={TITLE_SX}>Repères rapides</Typography>
+          <NegotiationQuickFacts
+            negotiation={negotiation}
+            dureePret={dureePret}
+            goodVariant={good}
+            badVariant={bad}
+          />
+        </Box>
+
         {resetButton}
 
         <Box

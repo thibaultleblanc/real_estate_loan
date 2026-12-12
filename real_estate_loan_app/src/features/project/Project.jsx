@@ -8,10 +8,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { BarChart, LineChart } from "@mui/x-charts";
+import { useState } from "react";
 import {
-  buildAmortizationSeries,
-  buildRemainingBalanceSeries,
   calculateNegotiationGains,
   calculateLoanSummary,
   calculateProjectFinancing,
@@ -29,11 +27,17 @@ import {
   PROJECT_NUMERIC_BOUNDS,
 } from "../../constants/project";
 import { MARKET_RATES_DATE } from "../../constants/marketRates";
-import { BRAND_COLORS, BRAND_GRADIENTS } from "../../themeTokens";
+import {
+  EMPTY_VALUE,
+  formatEuros,
+  formatSignedEuros,
+  getGainColor,
+} from "./format";
+import NegotiationSimulator from "./NegotiationSimulator";
+import SectionBanner from "./SectionBanner";
 
-const EMPTY_VALUE = "—";
 const SOURCE_CAPACITE = "Capacité";
-const SOURCE_MARCHE = `Marché (${MARKET_RATES_DATE})`;
+const SOURCE_MARCHE_SHORT = "Marché";
 
 function getVariantTileSx(key) {
   if (key === "current") {
@@ -76,10 +80,6 @@ function getMetricLabelSx(isVisible) {
   };
 }
 
-function formatEuros(value) {
-  return `${formatAmount(value, 0)} €`;
-}
-
 function FieldsetSection({ title, children }) {
   return (
     <Box
@@ -118,9 +118,19 @@ function InheritedField({
   formatInherited = (value) => String(value),
   step = "any",
   onFieldChange,
+  compact = false,
   sx,
 }) {
   const inheritedText = formatInherited(resolved.value);
+  // En mode compact (grilles de taux), un libellé court par case ; la
+  // façon de revenir à la valeur reprise est expliquée une fois sous la
+  // grille.
+  let helperText = resolved.isInherited
+    ? `Repris : ${source}`
+    : `Videz pour reprendre ${source}`;
+  if (compact) {
+    helperText = resolved.isInherited ? source : "Votre valeur";
+  }
   return (
     <TextField
       label={label}
@@ -129,11 +139,7 @@ function InheritedField({
       placeholder={inheritedText}
       onChange={(event) => onFieldChange(field, event.target.value)}
       size="small"
-      helperText={
-        resolved.isInherited
-          ? `Repris : ${source}`
-          : `Videz pour reprendre ${source}`
-      }
+      helperText={helperText}
       slotProps={{
         inputLabel: { shrink: true },
         htmlInput: {
@@ -250,23 +256,6 @@ function FinancingPlan({ financing, valeurBien, capaciteMax }) {
   );
 }
 
-// Écart en euros, signé : « − » = on paie moins (vert), « + » = plus (rouge).
-function formatSignedEuros(value) {
-  const rounded = Math.round(value);
-  if (rounded === 0) {
-    return "0 €";
-  }
-  return `${rounded < 0 ? "−" : "+"} ${formatAmount(Math.abs(rounded), 0)} €`;
-}
-
-function getGainColor(value) {
-  const rounded = Math.round(value);
-  if (rounded === 0) {
-    return "text.secondary";
-  }
-  return rounded < 0 ? "success.main" : "error.main";
-}
-
 function NegotiationLine({ label, detail, effect, extra }) {
   return (
     <Box
@@ -359,6 +348,13 @@ function Project({
   salaryMetrics,
   onFieldChange,
 }) {
+  // Curseurs du simulateur : null = suit les conditions du dessus.
+  // Non sauvegardés dans le scénario (c'est un bac à sable).
+  const [simulation, setSimulation] = useState({
+    rate: null,
+    insurance: null,
+    rabais: 0,
+  });
   const { hasParking, valeurBien, prixM2, prixM2HorsParking } =
     calculateProjectMetrics(project);
   const inputs = resolveProjectInputs({
@@ -374,8 +370,7 @@ function Project({
     apport: inputs.apport.value,
     isNeuf: inputs.isNeuf.value,
     tauxFraisGarantiePercent: inputs.tauxFraisGarantie.value,
-    montantEmprunteSaisi:
-      parsePositiveAmount(project?.montantEmprunte) || null,
+    montantEmprunteSaisi: parsePositiveAmount(project?.montantEmprunte) || null,
     settings,
   };
   const financing = calculateProjectFinancing(financingInput);
@@ -430,16 +425,6 @@ function Project({
     bad: badVariant,
   });
 
-  const amortizationSeries = buildAmortizationSeries(
-    montantEmprunte,
-    dureePret,
-    inputs.tauxAnnuelPret.value,
-    inputs.tauxAssurancePret.value,
-  );
-  const remainingBalanceSeries = buildRemainingBalanceSeries(
-    montantEmprunte,
-    amortizationSeries,
-  );
   const seuilEndettement = Number(
     settings?.tauxEndettement ?? DEFAULT_FACTORY_SETTINGS.tauxEndettement,
   );
@@ -474,7 +459,7 @@ function Project({
     return hasLoan ? `${formatAmount(value)} €` : EMPTY_VALUE;
   }
 
-  const rateFieldProps = { onFieldChange, sx: { minWidth: 0 } };
+  const rateFieldProps = { onFieldChange, compact: true, sx: { minWidth: 0 } };
 
   return (
     <Box
@@ -486,24 +471,7 @@ function Project({
         width: "100%",
       }}
     >
-      <Box
-        sx={{
-          width: { xs: "95%", md: "90%" },
-          background: BRAND_GRADIENTS.sectionBanner,
-          color: "#fff",
-          py: 1,
-          px: 2,
-          borderRadius: 1,
-          mb: 1,
-          textAlign: "center",
-          fontWeight: "bold",
-          fontSize: "1.2rem",
-          letterSpacing: 1,
-          mx: "auto",
-        }}
-      >
-        {PROJECT_LABELS.banner}
-      </Box>
+      <SectionBanner>{PROJECT_LABELS.banner}</SectionBanner>
       <Box
         sx={{
           display: "flex",
@@ -711,7 +679,7 @@ function Project({
                 field="bonTauxAnnuelPret"
                 ownValue={project?.bonTauxAnnuelPret}
                 resolved={inputs.bonTauxAnnuelPret}
-                source={SOURCE_MARCHE}
+                source={SOURCE_MARCHE_SHORT}
                 {...rateFieldProps}
               />
               <InheritedField
@@ -721,7 +689,7 @@ function Project({
                 resolved={inputs.tauxAnnuelPret}
                 source={
                   inputs.tauxAnnuelPret.inheritedFrom === "marche"
-                    ? `Taux moyen ${SOURCE_MARCHE.toLowerCase()}`
+                    ? "Marché (moyen)"
                     : SOURCE_CAPACITE
                 }
                 {...rateFieldProps}
@@ -731,7 +699,7 @@ function Project({
                 field="mauvaisTauxAnnuelPret"
                 ownValue={project?.mauvaisTauxAnnuelPret}
                 resolved={inputs.mauvaisTauxAnnuelPret}
-                source={SOURCE_MARCHE}
+                source={SOURCE_MARCHE_SHORT}
                 {...rateFieldProps}
               />
             </Box>
@@ -748,7 +716,7 @@ function Project({
                 field="bonTauxAssurancePret"
                 ownValue={project?.bonTauxAssurancePret}
                 resolved={inputs.bonTauxAssurancePret}
-                source={SOURCE_MARCHE}
+                source={SOURCE_MARCHE_SHORT}
                 {...rateFieldProps}
               />
               <InheritedField
@@ -764,10 +732,18 @@ function Project({
                 field="mauvaisTauxAssurancePret"
                 ownValue={project?.mauvaisTauxAssurancePret}
                 resolved={inputs.mauvaisTauxAssurancePret}
-                source={SOURCE_MARCHE}
+                source={SOURCE_MARCHE_SHORT}
                 {...rateFieldProps}
               />
             </Box>
+
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", display: "block", mt: 1 }}
+            >
+              Case vide : valeur reprise de Capacité ou des taux du marché (
+              {MARKET_RATES_DATE}). Videz une case pour revenir à cette valeur.
+            </Typography>
 
             {(!ratesOrdered || !insuranceOrdered) && (
               <Alert severity="warning" sx={{ mt: 2, py: 0 }}>
@@ -966,104 +942,16 @@ function Project({
         </Box>
       </Box>
 
-      <Paper
-        sx={{
-          width: { xs: "100%", md: "90%" },
-          mx: "auto",
-          p: 2,
-        }}
-      >
-        <Typography sx={getTileTitleSx()}>
-          Tableau d&apos;amortissement
-        </Typography>
-
-        {amortizationSeries.length > 0 ? (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <BarChart
-              height={320}
-              dataset={amortizationSeries}
-              xAxis={[
-                {
-                  scaleType: "band",
-                  dataKey: "year",
-                  label: "Année",
-                },
-              ]}
-              yAxis={[
-                {
-                  label: "Montant (€)",
-                },
-              ]}
-              series={[
-                {
-                  dataKey: "principal",
-                  label: "Capital remboursé",
-                  stack: "amortization",
-                  color: BRAND_COLORS.primary,
-                },
-                {
-                  dataKey: "interest",
-                  label: "Intérêts",
-                  stack: "amortization",
-                  color: BRAND_COLORS.secondary,
-                },
-                {
-                  dataKey: "insurance",
-                  label: "Assurance",
-                  stack: "amortization",
-                  color: BRAND_COLORS.warningStrong,
-                },
-              ]}
-              margin={{ left: 70, right: 20, top: 20, bottom: 40 }}
-              slotProps={{
-                legend: {
-                  position: { vertical: "top", horizontal: "right" },
-                },
-              }}
-            />
-
-            <Box>
-              <Typography sx={getTileTitleSx()}>Capital restant dû</Typography>
-              <LineChart
-                height={280}
-                dataset={remainingBalanceSeries}
-                xAxis={[
-                  {
-                    scaleType: "point",
-                    dataKey: "year",
-                    label: "Fin d'année (0 = jour du prêt)",
-                  },
-                ]}
-                yAxis={[
-                  {
-                    label: "Capital restant (€)",
-                  },
-                ]}
-                series={[
-                  {
-                    dataKey: "balance",
-                    label: "Capital restant dû",
-                    color: BRAND_COLORS.accent,
-                    showMark: true,
-                    curve: "linear",
-                  },
-                ]}
-                margin={{ left: 70, right: 20, top: 20, bottom: 40 }}
-                slotProps={{
-                  legend: {
-                    hidden: true,
-                  },
-                }}
-              />
-            </Box>
-          </Box>
-        ) : (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            Renseigne la valeur du bien (ou un montant emprunté) pour afficher
-            l&apos;amortissement.
-          </Typography>
-        )}
-      </Paper>
+      <NegotiationSimulator
+        financingInput={financingInput}
+        montantEmprunte={montantEmprunte}
+        fraisGarantieRatio={financing.tauxGarantie}
+        dureePret={dureePret}
+        revenu={revenuNetBancaire}
+        variants={variants}
+        simulation={simulation}
+        onSimulationChange={setSimulation}
+      />
     </Box>
   );
 }

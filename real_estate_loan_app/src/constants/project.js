@@ -1,5 +1,6 @@
 export const PROJECT_LABELS = {
   banner: "Projet immobilier",
+  negotiationBanner: "Négociation",
   sectionBien: "Bien",
   sectionPret: "Prêt",
   sectionRevenu: "Revenu",
@@ -13,9 +14,9 @@ export const PROJECT_LABELS = {
   fieldBonTauxAnnuelPret: "Bon taux (%)",
   fieldTauxAnnuelPret: "Taux annuel (%)",
   fieldMauvaisTauxAnnuelPret: "Mauvais taux (%)",
-  fieldBonTauxAssurancePret: "Bonne assurance (%)",
-  fieldTauxAssurancePret: "Taux assurance emprunteur (%)",
-  fieldMauvaisTauxAssurancePret: "Mauvaise assurance (%)",
+  fieldBonTauxAssurancePret: "Bonne ass. (%)",
+  fieldTauxAssurancePret: "Assurance (%)",
+  fieldMauvaisTauxAssurancePret: "Mauvaise ass. (%)",
   estimatedMonthlyInsurance: "Assurance mensuelle estimée",
   monthlyPayment: "Remboursement mensuel",
   maxMonthlyPayment: "Mensualité maximale",
@@ -43,4 +44,14 @@ export const PROJECT_FORMAT = {
 export const NEGOTIATION_STEPS = {
   tauxPoints: 0.1,
   rabaisPrix: 5000,
+};
+
+// Bornes des curseurs du simulateur de négociation.
+export const NEGOTIATION_SIMULATOR = {
+  // Taux : de « bon − 10 % » à « mauvais + 10 % » (en relatif).
+  rateMargin: 0.1,
+  rateStep: 0.01,
+  // Rabais sur le prix : de 0 à 15 % du prix, par pas de 1 000 €.
+  rabaisMaxRatio: 0.15,
+  rabaisStep: 1000,
 };

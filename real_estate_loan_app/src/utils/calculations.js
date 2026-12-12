@@ -16,7 +16,10 @@ export {
   calculateProjectMetrics,
   calculateNegotiationGains,
   calculateProjectFinancing,
+  getMaxRabais,
+  getNegotiationRateBounds,
   resolveProjectInputs,
+  simulateNegotiation,
 } from "./calculations/project";
 export { calculateFinancingFlows } from "./calculations/financing";
 export {

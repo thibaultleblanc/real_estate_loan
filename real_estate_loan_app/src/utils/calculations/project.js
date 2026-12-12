@@ -2,7 +2,10 @@ import {
   getMarketInsuranceRates,
   getMarketLoanRates,
 } from "../../constants/marketRates";
-import { NEGOTIATION_STEPS } from "../../constants/project";
+import {
+  NEGOTIATION_SIMULATOR,
+  NEGOTIATION_STEPS,
+} from "../../constants/project";
 import { DEFAULT_FACTORY_SETTINGS } from "../factorySettings";
 import { DEFAULT_SCENARIO } from "../scenario/model";
 import { calculateLoanSummary, clampDuree } from "./loan";
@@ -146,7 +149,9 @@ export function calculateProjectFinancing({
       : 0;
   const isMontantSaisi =
     montantEmprunteSaisi !== null && montantEmprunteSaisi > 0;
-  const montantEmprunte = isMontantSaisi ? montantEmprunteSaisi : pretNecessaire;
+  const montantEmprunte = isMontantSaisi
+    ? montantEmprunteSaisi
+    : pretNecessaire;
 
   const fraisGarantie = montantEmprunte * tauxGarantie;
   const coutProjet = valeurBien + fraisNotaire + fraisGarantie;
@@ -169,6 +174,34 @@ export function calculateProjectFinancing({
     financement,
     ecart,
     loanToValue,
+  };
+}
+
+// Rabais sur le prix : l'apport ne bouge pas, donc le prêt baisse du prix
+// en moins, des frais de notaire et de garantie en moins.
+function applyPriceDiscount(financingInput, montantEmprunte, rabais) {
+  if (!(rabais > 0)) {
+    return { montantEmprunte, pretEnMoins: 0, notaireEnMoins: 0 };
+  }
+
+  const before = calculateProjectFinancing({
+    ...financingInput,
+    montantEmprunteSaisi: null,
+  });
+  const after = calculateProjectFinancing({
+    ...financingInput,
+    valeurBien: financingInput.valeurBien - rabais,
+    montantEmprunteSaisi: null,
+  });
+  const pretEnMoins = Math.min(
+    montantEmprunte,
+    before.pretNecessaire - after.pretNecessaire,
+  );
+
+  return {
+    montantEmprunte: montantEmprunte - pretEnMoins,
+    pretEnMoins,
+    notaireEnMoins: before.fraisNotaire - after.fraisNotaire,
   };
 }
 
@@ -201,40 +234,129 @@ export function calculateNegotiationGains({
     insurance: current.insurance,
   };
 
-  // Rabais sur le prix : l'apport ne bouge pas, donc le prêt baisse du
-  // prix en moins, des frais de notaire et de garantie en moins.
   const valeurBien = financingInput.valeurBien;
   const rabais = Math.min(steps.rabaisPrix, valeurBien);
   let price = null;
   if (rabais > 0) {
-    const before = calculateProjectFinancing({
-      ...financingInput,
-      montantEmprunteSaisi: null,
-    });
-    const after = calculateProjectFinancing({
-      ...financingInput,
-      valeurBien: valeurBien - rabais,
-      montantEmprunteSaisi: null,
-    });
-    const pretEnMoins = before.pretNecessaire - after.pretNecessaire;
-    const reduced = summarize(
-      Math.max(0, montantEmprunte - pretEnMoins),
-      current,
+    const discount = applyPriceDiscount(
+      financingInput,
+      montantEmprunte,
+      rabais,
     );
-    const effect = compareTo(reduced);
+    const effect = compareTo(summarize(discount.montantEmprunte, current));
     price = {
       rabais,
-      pretEnMoins,
-      notaireEnMoins: before.fraisNotaire - after.fraisNotaire,
+      pretEnMoins: discount.pretEnMoins,
+      notaireEnMoins: discount.notaireEnMoins,
       monthly: effect.monthly,
-      total: effect.total - pretEnMoins,
+      total: effect.total - discount.pretEnMoins,
     };
   }
 
   return {
     good: compareTo(summarize(montantEmprunte, good)),
     bad: compareTo(summarize(montantEmprunte, bad)),
-    lowerRate: { step: steps.tauxPoints, ...compareTo(summarize(montantEmprunte, lowerRate)) },
+    lowerRate: {
+      step: steps.tauxPoints,
+      ...compareTo(summarize(montantEmprunte, lowerRate)),
+    },
     price,
+  };
+}
+
+// Arrondi au pas, vers le bas ou vers le haut (la tolérance évite que
+// 4,4 / 0,01 = 440,000…01 ne passe au pas suivant).
+const ROUNDING_EPSILON = 1e-9;
+const floorTo = (value, step) =>
+  Math.floor(value / step + ROUNDING_EPSILON) * step;
+const ceilTo = (value, step) =>
+  Math.ceil(value / step - ROUNDING_EPSILON) * step;
+
+// Bornes du curseur de taux (ou d'assurance) : de « bon − 10 % » à
+// « mauvais + 10 % », en gardant toujours la valeur actuelle dedans.
+export function getNegotiationRateBounds(
+  { good, current, bad },
+  { rateMargin, rateStep } = NEGOTIATION_SIMULATOR,
+) {
+  const low = Math.min(good, current, bad);
+  const high = Math.max(good, current, bad);
+  return {
+    min: Math.max(
+      0,
+      floorTo(Math.min(low * (1 - rateMargin), current), rateStep),
+    ),
+    max: ceilTo(Math.max(high * (1 + rateMargin), current), rateStep),
+  };
+}
+
+// Rabais maximum du curseur de prix, arrondi au pas inférieur.
+export function getMaxRabais(
+  valeurBien,
+  { rabaisMaxRatio, rabaisStep } = NEGOTIATION_SIMULATOR,
+) {
+  if (!(valeurBien > 0)) {
+    return 0;
+  }
+  return Math.floor((valeurBien * rabaisMaxRatio) / rabaisStep) * rabaisStep;
+}
+
+// Simulateur : conditions actuelles (partie du dessus) contre conditions
+// négociées. Le gain total est découpé dans l'ordre prix → taux → assurance.
+// Gains négatifs = on paie moins.
+export function simulateNegotiation({
+  financingInput,
+  montantEmprunte,
+  fraisGarantieRatio,
+  dureePret,
+  revenu,
+  current,
+  negotiated,
+}) {
+  if (!(montantEmprunte > 0) || !(dureePret > 0)) {
+    return null;
+  }
+
+  const summarize = (amount, { rate, insurance }) =>
+    calculateLoanSummary(amount, dureePret, rate, insurance, revenu);
+  const describe = (prix, amount, summary) => ({
+    prix,
+    montantEmprunte: amount,
+    monthlyTotal: summary.monthlyTotal,
+    creditCost: summary.totalLoanCost + amount * fraisGarantieRatio,
+    debtRatio: summary.debtRatio,
+  });
+
+  const rabais = Math.max(0, negotiated.rabais);
+  const discount = applyPriceDiscount(financingInput, montantEmprunte, rabais);
+  const amount = discount.montantEmprunte;
+
+  const before = summarize(montantEmprunte, current);
+  const afterPrice = summarize(amount, current);
+  const afterRate = summarize(amount, {
+    rate: negotiated.rate,
+    insurance: current.insurance,
+  });
+  const after = summarize(amount, negotiated);
+
+  // Ce que l'acheteur paie en plus de son apport : capital + intérêts +
+  // assurance (la garantie est financée par le prêt).
+  const gains = {
+    price:
+      amount +
+      afterPrice.totalLoanCost -
+      (montantEmprunte + before.totalLoanCost),
+    rate: afterRate.totalLoanCost - afterPrice.totalLoanCost,
+    insurance: after.totalLoanCost - afterRate.totalLoanCost,
+  };
+  gains.total = gains.price + gains.rate + gains.insurance;
+
+  const valeurBien = financingInput.valeurBien;
+  return {
+    rabais,
+    rabaisPercent: valeurBien > 0 ? (rabais / valeurBien) * 100 : 0,
+    pretEnMoins: discount.pretEnMoins,
+    before: describe(valeurBien, montantEmprunte, before),
+    after: describe(valeurBien - rabais, amount, after),
+    gains,
   };
 }

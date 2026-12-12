@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import Project from "./Project";
 import { calculateLoanMetrics } from "../../utils/calculations";
@@ -52,5 +52,21 @@ describe("Project", () => {
     expect(screen.getByPlaceholderText("3.69")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("3.45")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("4")).toBeInTheDocument();
+  });
+
+  it("simule un rabais sur le prix avec le curseur", () => {
+    renderProject({ valeurBien: "200000" });
+
+    expect(screen.getByText("Négociation")).toBeInTheDocument();
+    expect(screen.getByText(/gain cumulé/i)).toBeInTheDocument();
+
+    const slider = screen.getByRole("slider", { name: "Rabais sur le prix" });
+    fireEvent.change(slider, { target: { value: 10000 } });
+
+    expect(screen.getByText("(5.0 %)")).toBeInTheDocument();
+    expect(screen.getByText(/prix négocié : 190000 €/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /revenir aux conditions du dessus/i }),
+    ).toBeInTheDocument();
   });
 });
